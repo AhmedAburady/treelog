@@ -5,6 +5,7 @@ use std::path::Path;
 
 use declutter::{DEFAULT_OUTPUT_NAME, DeclutterIndex, DiffResult, ScanOptions, diff_indices, scan};
 use serde::Serialize;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::git::CommitInfo;
 
@@ -113,6 +114,20 @@ fn rescan_folder(folder_path: &str, max_depth: usize) -> Result<FolderState, Str
     })
 }
 
+#[tauri::command]
+fn open_item(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    app.opener()
+        .open_path(&path, None::<&str>)
+        .map_err(|err| format!("failed to open {path}: {err}"))
+}
+
+#[tauri::command]
+fn reveal_item(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|err| format!("failed to reveal {path}: {err}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -121,7 +136,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_folder,
             diff_folder,
-            rescan_folder
+            rescan_folder,
+            open_item,
+            reveal_item
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

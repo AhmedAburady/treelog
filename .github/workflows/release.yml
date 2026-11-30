@@ -122,12 +122,27 @@ jobs:
           chmod 600 "$key"
           echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
 
+      # On hosted macOS runners `hdiutil` sometimes registers the DMG's temporary image late, and
+      # Tauri's bundle_dmg.sh then fails with "Searching for mounted interstitial disk image".
+      # It is a runner race (tauri-apps/tauri-action#1003), so on failure: detach the leftover
+      # temporary images and re-run only the bundling (no recompile), with the script's output.
       - name: Build, sign, and notarize Treelog.app + DMG
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
-        run: just app-build
+        run: |
+          just app-build && exit 0
+          for attempt in 1 2 3; do
+            echo "::warning::DMG bundling failed; detaching leftover images and retrying ($attempt/3)"
+            hdiutil info | awk '/^image-path/ { tmp = ($0 ~ /bundle\/macos\/rw\./) }
+                                tmp && /^\/dev\/disk[0-9]+[[:space:]]/ { print $1 }' |
+              while read -r dev; do hdiutil detach -force "$dev" || true; done
+            rm -f app/src-tauri/target/release/bundle/macos/rw.*.dmg
+            sleep $((attempt * 10))
+            (cd app && bun run tauri bundle --bundles app,dmg --verbose) && exit 0
+          done
+          exit 1
 
       - name: Notarize and staple the DMG
         env:

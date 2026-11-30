@@ -2,12 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: "Bricolage Grotesque Variable", var(--font-sans);
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-violet: var(--brand-violet);
+  --color-brand-lime: var(--brand-lime);
   --color-change-added: var(--change-added);
   --color-change-modified: var(--change-modified);
   --color-change-deleted: var(--change-deleted);
@@ -45,6 +51,10 @@
 }
 
 :root {
+  /* Brand (docs/brand, Paper "Brand" page). Same in light and dark. */
+  --brand-charcoal: #18181c;
+  --brand-violet: #7238fa;
+  --brand-lime: #b8f500;
   --radius: 0.5rem;
   --background: #fafafa;
   --foreground: #141416;
@@ -79,29 +89,29 @@
 }
 
 .dark {
-  --background: #0c0c0d;
-  --foreground: #ececef;
-  --card: #131315;
-  --card-foreground: #ececef;
-  --popover: #161618;
-  --popover-foreground: #ececef;
-  --primary: #e4e4e7;
-  --primary-foreground: #0c0c0d;
-  --secondary: #1a1a1d;
-  --secondary-foreground: #e4e4e7;
-  --muted: #18181b;
-  --muted-foreground: #7e7e86;
-  --accent: #202024;
+  --background: #09090a;
+  --foreground: #ededef;
+  --card: #111113;
+  --card-foreground: #ededef;
+  --popover: #18181a;
+  --popover-foreground: #ededef;
+  --primary: #e8e8ea;
+  --primary-foreground: #09090a;
+  --secondary: #19191c;
+  --secondary-foreground: #e8e8ea;
+  --muted: #151517;
+  --muted-foreground: #8a8a93;
+  --accent: #202023;
   --accent-foreground: #f4f4f6;
   --destructive: #f07178;
-  --border: rgb(255 255 255 / 0.075);
-  --input: rgb(255 255 255 / 0.09);
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.1);
   --ring: transparent;
-  --sidebar: #101012;
-  --sidebar-foreground: #e4e4e7;
-  --sidebar-primary: #e4e4e7;
-  --sidebar-primary-foreground: #0c0c0d;
-  --sidebar-accent: #1c1c20;
+  --sidebar: #1b1b1e;
+  --sidebar-foreground: #e8e8ea;
+  --sidebar-primary: #e8e8ea;
+  --sidebar-primary-foreground: #09090a;
+  --sidebar-accent: #2a2a2e;
   --sidebar-accent-foreground: #f4f4f6;
   --sidebar-border: rgb(255 255 255 / 0.07);
   --sidebar-ring: transparent;
@@ -109,6 +119,23 @@
   --change-modified: #e5c07b;
   --change-deleted: #f07178;
   --change-moved: #6cb6ff;
+}
+
+/* Brand glow: violet light from beyond the window's top-left corner, behind the inset sidebar. */
+:root {
+  --brand-glow: color-mix(in oklab, var(--brand-violet) 10%, transparent);
+}
+
+.dark {
+  --brand-glow: color-mix(in oklab, var(--brand-violet) 24%, transparent);
+}
+
+[data-slot="sidebar-wrapper"]:has([data-variant="inset"]) {
+  background-image: radial-gradient(95% 55% at -8% -6%, var(--brand-glow) 0%, transparent 65%);
+}
+
+[data-variant="inset"] [data-slot="sidebar-inner"] {
+  background-color: transparent;
 }
 
 @layer base {

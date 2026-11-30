@@ -30,7 +30,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
         <div className="flex items-center justify-between gap-4 py-2">
           <div className="space-y-0.5">
             <div className="text-xs font-medium text-foreground">Theme</div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Follows macOS appearance by default
             </div>
           </div>

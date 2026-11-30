@@ -18,6 +18,9 @@
   - `app/src-tauri/` — Rust backend depending on the root `treelog` crate (`git.rs` for git history/init/commit, `lib.rs` for async Tauri commands).
   - `app/src/hooks/` — `use-treelog-folder.ts` (folder/diff IPC, focus cooldown, stale-response guard) and `use-window-zoom.ts` (`rem`-based crisp zoom).
   - `app/src/components/` — `sidebar.tsx` (shadcn inset `Sidebar`), `top-toolbar.tsx`, `tree-view.tsx`, `init-folder-card.tsx`, `settings-dialog.tsx`, `theme-provider.tsx`.
+- `app/src-tauri/icons/Treelog.icon` — Icon Composer source of the app icon (light, dark, clear, tinted; Liquid Glass). It is listed in `bundle.icon`, so tauri-bundler (>= 2.10.6) compiles it into `Assets.car` and sets `CFBundleIconName` for macOS 26+. `just app-icon` regenerates the legacy `icon.icns`/`.ico`/PNGs (pre-26 fallback) from its light rendition. Edit it in Xcode's Icon Composer (`just app-icon-edit`), not by hand.
+- `app/src-tauri/icons/dmg-background{,@2x}.png` — DMG window art (660 x 400, app at 180,200, Applications at 480,200), exported from the Paper "Brand" page; `just app-icon` merges them into `dmg-background.tiff` for `bundle.macOS.dmg`.
+- `docs/brand/` — brand assets (social card, light/dark icon renders). Brand: Deep Charcoal `#18181C`, Electric Violet `#7238FA`, Acid Lime `#B8F500`; Bricolage Grotesque (wordmark/display), Geist (UI), Geist Mono (labels). Tagline: "Track the untrackable."
 - `mise.toml` — pinned latest stable toolchains (`rust` with `clippy`, `rustfmt`, `rust-src`; `bun`; `just`).
 - `justfile` — command runner for all CLI and desktop app tasks (`just check` checks both).
 

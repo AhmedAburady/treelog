@@ -87,7 +87,7 @@ export function InitFolderCard({
                 <GitBranch className="size-3.5 text-muted-foreground" />
                 {isGitRepo ? "Commit initial snapshot" : "Initialize git history"}
               </span>
-              <span className="block text-[0.6875rem] text-muted-foreground">
+              <span className="block text-xs text-muted-foreground">
                 {isGitRepo
                   ? "Stages .treelog.json and records the baseline commit."
                   : "Creates a git repo that tracks only .treelog.json and .treelogignore."}

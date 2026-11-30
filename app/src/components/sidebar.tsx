@@ -10,6 +10,7 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import { TreelogLogo } from "@/components/treelog-logo";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
@@ -92,7 +93,7 @@ export function AppSidebar({
       {/* macOS overlay titlebar spacer (clears traffic lights and drags window) */}
       <SidebarHeader
         data-tauri-drag-region
-        className="h-10 flex-row items-center justify-end gap-1 px-2 py-0"
+        className="h-[calc(56px-1rem)] flex-row items-center justify-end gap-1 px-2 py-0"
       >
         {folderPath && initialized && (
           <Tooltip>
@@ -129,6 +130,23 @@ export function AppSidebar({
           </TooltipTrigger>
           <TooltipContent side="bottom">Add folder</TooltipContent>
         </Tooltip>
+      </SidebarHeader>
+
+      {/* Brand (shadcn sidebar block pattern: SidebarMenuButton size="lg" with a logo square) */}
+      <SidebarHeader className="pt-0">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" className="pointer-events-none">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-[linear-gradient(180deg,#3a3a40_0%,#131316_55%,#050506_100%)] text-brand-lime shadow-[inset_0_1px_0_rgb(255_255_255/0.18),inset_0_0_0_1px_rgb(255_255_255/0.08),0_1px_2px_rgb(24_24_28/0.45)]">
+                <TreelogLogo className="size-4" />
+              </div>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-heading font-semibold">Treelog</span>
+                <span className="truncate text-xs text-muted-foreground">Track the untrackable</span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>
@@ -226,7 +244,7 @@ export function AppSidebar({
                 {hasUncommitted && (
                   <li className="px-2 py-1.5">
                     <form onSubmit={handleCommitSubmit} className="space-y-1.5">
-                      <div className="flex items-center gap-2 px-1 font-mono text-[0.6875rem] tabular-nums">
+                      <div className="flex items-center gap-2 px-1 font-mono text-xs tabular-nums">
                         {uncommittedCounts.added > 0 && (
                           <span className="text-change-added">+{uncommittedCounts.added}</span>
                         )}
@@ -277,12 +295,12 @@ export function AppSidebar({
                 )}
 
                 {!isGitRepo ? (
-                  <li className="px-2 py-2 text-xs text-muted-foreground">
+                  <li className="p-2 text-xs text-muted-foreground">
                     Git is not initialized in this folder; only the latest{" "}
                     <code className="text-foreground/80">.treelog.json</code> is saved.
                   </li>
                 ) : commits.length === 0 ? (
-                  <li className="px-2 py-2 text-xs text-muted-foreground">
+                  <li className="p-2 text-xs text-muted-foreground">
                     No commits yet for <code className="text-foreground/80">.treelog.json</code>.
                   </li>
                 ) : (
@@ -300,13 +318,13 @@ export function AppSidebar({
                               <GitCommitHorizontal className="size-3.5 shrink-0 opacity-60" />
                               {formatCommitDate(commit.date)}
                             </span>
-                            <span className="font-mono text-[0.6875rem] opacity-60">
+                            <span className="font-mono text-xs opacity-60">
                               {formatCommitTime(commit.date)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2 pl-5 text-xs text-muted-foreground">
                             <span className="truncate">{commit.message}</span>
-                            <span className="shrink-0 font-mono text-[0.6875rem] opacity-60">
+                            <span className="shrink-0 font-mono text-xs opacity-60">
                               {commit.short_hash}
                             </span>
                           </div>

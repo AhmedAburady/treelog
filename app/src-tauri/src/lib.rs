@@ -45,21 +45,31 @@ fn open_folder(folder_path: &str) -> Result<FolderState, String> {
 }
 
 #[tauri::command]
-fn diff_folder(
-    folder_path: &str,
-    base_rev: Option<String>,
-    target_rev: Option<String>,
-) -> Result<DiffResult, String> {
+fn diff_folder(folder_path: &str, rev: Option<String>, mode: String) -> Result<DiffResult, String> {
     let folder = Path::new(folder_path);
-    let target = match target_rev.as_deref() {
-        Some(rev) => git::load_index_at_commit(folder, rev)?,
-        None => load_working_index(folder)?,
-    };
-    let base = match base_rev.as_deref() {
-        Some(rev) => Some(git::load_index_at_commit(folder, rev)?),
-        None => None,
-    };
-    Ok(diff_indices(base.as_ref(), &target))
+    match (mode.as_str(), rev.as_deref()) {
+        ("commit", Some(commit_rev)) => {
+            let target = git::load_index_at_commit(folder, commit_rev)?;
+            let parent_rev = format!("{commit_rev}^");
+            let base =
+                git::load_index_at_commit(folder, &parent_rev).unwrap_or_else(|_| DeclutterIndex {
+                    version: target.version,
+                    name: target.name.clone(),
+                    max_depth: target.max_depth,
+                    entries: Vec::new(),
+                });
+            Ok(diff_indices(Some(&base), &target))
+        }
+        ("since", Some(base_rev)) => {
+            let base = git::load_index_at_commit(folder, base_rev)?;
+            let target = load_working_index(folder)?;
+            Ok(diff_indices(Some(&base), &target))
+        }
+        _ => {
+            let target = load_working_index(folder)?;
+            Ok(diff_indices(None, &target))
+        }
+    }
 }
 
 #[tauri::command]

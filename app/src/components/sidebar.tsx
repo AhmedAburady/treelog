@@ -1,7 +1,9 @@
 import {
+  Folder,
   FolderOpen,
   GitCommitHorizontal,
   History,
+  Plus,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -17,17 +19,17 @@ import { formatCommitDate, formatCommitTime } from "@/lib/format";
 import type { CommitInfo } from "@/types";
 
 interface SidebarProps {
-  folderName: string | null;
   folderPath: string | null;
-  recentFolders: string[];
+  folders: string[];
   commits: CommitInfo[];
   isGitRepo: boolean;
-  selectedBaseRev: string | null;
+  selectedRev: string | null;
   isScanning: boolean;
   onOpenFolderDialog: () => void;
-  onSelectRecentFolder: (path: string) => void;
+  onSelectFolder: (path: string) => void;
+  onRemoveFolder: (path: string) => void;
   onRescan: () => void;
-  onSelectBaseRev: (rev: string | null) => void;
+  onSelectRev: (rev: string | null) => void;
 }
 
 function folderBasename(path: string): string {
@@ -36,17 +38,17 @@ function folderBasename(path: string): string {
 }
 
 export function Sidebar({
-  folderName,
   folderPath,
-  recentFolders,
+  folders,
   commits,
   isGitRepo,
-  selectedBaseRev,
+  selectedRev,
   isScanning,
   onOpenFolderDialog,
-  onSelectRecentFolder,
+  onSelectFolder,
+  onRemoveFolder,
   onRescan,
-  onSelectBaseRev,
+  onSelectRev,
 }: SidebarProps) {
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
@@ -85,72 +87,78 @@ export function Sidebar({
                 />
               }
             >
-              <FolderOpen className="size-3.5" />
+              <Plus className="size-3.5" />
             </TooltipTrigger>
-            <TooltipContent side="bottom">Open folder</TooltipContent>
+            <TooltipContent side="bottom">Add folder</TooltipContent>
           </Tooltip>
         </div>
       </div>
 
-      {/* Active folder summary */}
-      <div className="px-3 pb-3">
-        {folderName ? (
-          <div className="rounded-md bg-sidebar-accent/55 px-2.5 py-2">
-            <div className="truncate text-[13px] font-medium text-foreground">
-              {folderName}
-            </div>
-            <div
-              className="mt-0.5 truncate text-[11px] text-muted-foreground"
-              title={folderPath ?? undefined}
+      {/* Stable Folders list (never reorders on click) */}
+      <div className="px-2 pb-2.5">
+        <div className="mb-1.5 flex items-center justify-between px-2">
+          <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+            Folders
+          </span>
+        </div>
+
+        {folders.length === 0 ? (
+          <div className="px-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onOpenFolderDialog}
+              className="w-full justify-start gap-2 text-xs"
             >
-              {folderPath}
-            </div>
+              <FolderOpen className="size-3.5" />
+              Open folder…
+            </Button>
           </div>
         ) : (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenFolderDialog}
-            className="w-full justify-start gap-2 text-xs"
-          >
-            <FolderOpen className="size-3.5" />
-            Open folder…
-          </Button>
+          <div className="space-y-0.5">
+            {folders.map((path) => {
+              const active = path === folderPath;
+              return (
+                <div
+                  key={path}
+                  className={`group flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors ${
+                    active
+                      ? "bg-sidebar-accent text-foreground"
+                      : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectFolder(path)}
+                    title={path}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    {active ? (
+                      <FolderOpen className="size-3.5 shrink-0 text-foreground/80" />
+                    ) : (
+                      <Folder className="size-3.5 shrink-0 opacity-65" />
+                    )}
+                    <span className="truncate font-medium">{folderBasename(path)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemoveFolder(path);
+                    }}
+                    title="Remove from sidebar"
+                    className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 
-      {/* Recent folders */}
-      {recentFolders.length > 1 && (
-        <>
-          <div className="px-3 pb-2">
-            <div className="mb-1.5 px-1 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-              Recent
-            </div>
-            <div className="space-y-0.5">
-              {recentFolders.map((path) => {
-                const active = path === folderPath;
-                return (
-                  <button
-                    key={path}
-                    type="button"
-                    onClick={() => onSelectRecentFolder(path)}
-                    title={path}
-                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors ${
-                      active
-                        ? "bg-sidebar-accent text-foreground"
-                        : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
-                    }`}
-                  >
-                    <FolderOpen className="size-3 shrink-0 opacity-70" />
-                    <span className="truncate">{folderBasename(path)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <Separator className="bg-sidebar-border" />
-        </>
-      )}
+      <Separator className="bg-sidebar-border" />
 
       {/* Git commit history */}
       <div className="flex min-h-0 flex-1 flex-col pt-3">
@@ -159,14 +167,14 @@ export function Sidebar({
             <History className="size-3" />
             History
           </div>
-          {selectedBaseRev && (
+          {selectedRev && (
             <button
               type="button"
-              onClick={() => onSelectBaseRev(null)}
+              onClick={() => onSelectRev(null)}
               className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
             >
               <X className="size-2.5" />
-              Clear diff
+              Current
             </button>
           )}
         </div>
@@ -180,7 +188,7 @@ export function Sidebar({
           ) : !isGitRepo ? (
             <div className="px-2 py-4 text-xs text-muted-foreground">
               Not a git repository. Initialize git and commit{" "}
-              <code className="text-foreground/80">declutter.json</code> to compare dates.
+              <code className="text-foreground/80">declutter.json</code> to inspect history.
             </div>
           ) : commits.length === 0 ? (
             <div className="px-2 py-4 text-xs text-muted-foreground">
@@ -191,9 +199,9 @@ export function Sidebar({
             <div className="space-y-0.5">
               <button
                 type="button"
-                onClick={() => onSelectBaseRev(null)}
+                onClick={() => onSelectRev(null)}
                 className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
-                  selectedBaseRev === null
+                  selectedRev === null
                     ? "bg-sidebar-accent text-foreground"
                     : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
                 }`}
@@ -203,12 +211,12 @@ export function Sidebar({
               </button>
 
               {commits.map((commit) => {
-                const isSelected = selectedBaseRev === commit.hash;
+                const isSelected = selectedRev === commit.hash;
                 return (
                   <button
                     key={commit.hash}
                     type="button"
-                    onClick={() => onSelectBaseRev(isSelected ? null : commit.hash)}
+                    onClick={() => onSelectRev(isSelected ? null : commit.hash)}
                     className={`flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors ${
                       isSelected
                         ? "bg-sidebar-accent text-foreground"

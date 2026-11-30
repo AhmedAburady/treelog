@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 const ZOOM_STORAGE_KEY = "declutter.zoom";
-const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 2.0;
+const BASE_FONT_PX = 16;
+const MIN_ZOOM = 0.75;
+const MAX_ZOOM = 1.6;
 const STEP = 0.1;
 
 function clampZoom(value: number): number {
-  return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)) * 10) / 10;
+  return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)) * 100) / 100;
 }
 
 function loadSavedZoom(): number {
@@ -21,13 +22,23 @@ function loadSavedZoom(): number {
   }
 }
 
+function applyRootScale(scale: number) {
+  document.documentElement.style.fontSize = `${BASE_FONT_PX * scale}px`;
+}
+
+/**
+ * Scales the UI via the root `font-size` (`rem`) instead of WKWebView's native
+ * `setZoom()`, which avoids macOS Core Animation bitmap blurriness at non-1.0 zoom.
+ */
 export function useWindowZoom() {
   const zoomRef = useRef<number>(loadSavedZoom());
 
   useEffect(() => {
-    const webview = getCurrentWebview();
+    // Keep native webview zoom locked at 1.0 for crisp Retina glyph rendering.
+    void getCurrentWebview().setZoom(1);
+    applyRootScale(zoomRef.current);
 
-    const applyZoom = (next: number) => {
+    const setScale = (next: number) => {
       const clamped = clampZoom(next);
       zoomRef.current = clamped;
       try {
@@ -35,25 +46,21 @@ export function useWindowZoom() {
       } catch {
         // ignore storage errors
       }
-      void webview.setZoom(clamped);
+      applyRootScale(clamped);
     };
-
-    if (zoomRef.current !== 1) {
-      void webview.setZoom(zoomRef.current);
-    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
 
       if (e.key === "=" || e.key === "+") {
         e.preventDefault();
-        applyZoom(zoomRef.current + STEP);
+        setScale(zoomRef.current + STEP);
       } else if (e.key === "-") {
         e.preventDefault();
-        applyZoom(zoomRef.current - STEP);
+        setScale(zoomRef.current - STEP);
       } else if (e.key === "0") {
         e.preventDefault();
-        applyZoom(1);
+        setScale(1);
       }
     };
 

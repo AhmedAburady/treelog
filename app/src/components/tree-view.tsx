@@ -38,11 +38,11 @@ interface TreeViewProps {
 function statusRowClass(status: DiffStatus): string {
   switch (status) {
     case "added":
-      return "bg-change-added/6 hover:bg-change-added/12";
+      return "bg-change-added/8 hover:bg-change-added/14";
     case "deleted":
-      return "bg-change-deleted/6 hover:bg-change-deleted/12 opacity-75";
+      return "bg-change-deleted/8 hover:bg-change-deleted/14 opacity-75";
     case "modified":
-      return "bg-change-modified/6 hover:bg-change-modified/12";
+      return "bg-change-modified/8 hover:bg-change-modified/14";
     default:
       return "hover:bg-accent/60";
   }
@@ -70,7 +70,7 @@ function StatusPip({ status }: { status: DiffStatus }) {
   return (
     <Badge
       variant="outline"
-      className={`h-4 min-w-4 justify-center rounded px-1 font-mono text-[10px] font-medium ${cls}`}
+      className={`h-5 min-w-5 justify-center rounded px-1 font-mono text-[0.6875rem] font-medium ${cls}`}
     >
       {label}
     </Badge>
@@ -97,22 +97,22 @@ function NodeContextMenu({
   return (
     <ContextMenu>
       <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="w-44">
+      <ContextMenuContent className="w-48">
         <ContextMenuItem disabled={isDeleted} onClick={() => onOpenNode(relPath)}>
-          <ExternalLink className="size-3.5" />
+          <ExternalLink className="size-4" />
           Open
         </ContextMenuItem>
         <ContextMenuItem disabled={isDeleted} onClick={() => onRevealNode(relPath)}>
-          <FolderSearch className="size-3.5" />
+          <FolderSearch className="size-4" />
           Reveal in Finder
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => onCopyPath(relPath, false)}>
-          <Copy className="size-3.5" />
+          <Copy className="size-4" />
           Copy Path
         </ContextMenuItem>
         <ContextMenuItem onClick={() => onCopyPath(relPath, true)}>
-          <Clipboard className="size-3.5" />
+          <Clipboard className="size-4" />
           Copy Relative Path
         </ContextMenuItem>
       </ContextMenuContent>
@@ -141,7 +141,7 @@ function TreeBranch({
   onRevealNode,
   onCopyPath,
 }: TreeBranchProps) {
-  const indentPx = depth * 16 + 10;
+  const indentRem = depth * 1.125 + 0.625;
 
   if (node.kind === "file") {
     const isDeleted = node.status === "deleted";
@@ -157,10 +157,10 @@ function TreeBranch({
           onDoubleClick={() => {
             if (!isDeleted) onOpenNode(node.path);
           }}
-          className={`group flex h-7 items-center gap-2 rounded-md pr-3 text-[13px] transition-colors ${statusRowClass(node.status)}`}
-          style={{ paddingLeft: `${indentPx + 18}px` }}
+          className={`group flex h-8 items-center gap-2 rounded-md pr-3 text-sm transition-colors ${statusRowClass(node.status)}`}
+          style={{ paddingLeft: `${indentRem + 1.25}rem` }}
         >
-          <FileText className="size-3.5 shrink-0 text-muted-foreground/70" />
+          <FileText className="size-4 shrink-0 text-muted-foreground/70" />
           <span
             className={`min-w-0 flex-1 truncate ${
               isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
@@ -170,7 +170,7 @@ function TreeBranch({
             {node.name}
           </span>
 
-          <div className="flex shrink-0 items-center gap-3 text-[11px] tabular-nums text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-3.5 text-xs tabular-nums text-muted-foreground">
             {node.status === "modified" &&
             node.old_size !== undefined &&
             node.old_size !== node.size ? (
@@ -184,12 +184,12 @@ function TreeBranch({
             )}
 
             {node.modified && (
-              <span className="w-[74px] text-right text-muted-foreground/80">
+              <span className="w-[5.25rem] text-right text-muted-foreground/80">
                 {node.modified}
               </span>
             )}
 
-            <div className="flex w-5 justify-end">
+            <div className="flex w-6 justify-end">
               <StatusPip status={node.status} />
             </div>
           </div>
@@ -217,8 +217,8 @@ function TreeBranch({
           render={
             <button
               type="button"
-              className={`group flex h-7 w-full items-center gap-1.5 rounded-md pr-3 text-left text-[13px] transition-colors ${statusRowClass(node.status)}`}
-              style={{ paddingLeft: `${indentPx}px` }}
+              className={`group flex h-8 w-full items-center gap-2 rounded-md pr-3 text-left text-sm transition-colors ${statusRowClass(node.status)}`}
+              style={{ paddingLeft: `${indentRem}rem` }}
             />
           }
         >
@@ -228,9 +228,9 @@ function TreeBranch({
             } ${hasChildren ? "" : "opacity-25"}`}
           />
           {isOpen ? (
-            <FolderOpen className="size-3.5 shrink-0 text-foreground/70" />
+            <FolderOpen className="size-4 shrink-0 text-foreground/75" />
           ) : (
-            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+            <Folder className="size-4 shrink-0 text-muted-foreground" />
           )}
 
           <span
@@ -243,13 +243,13 @@ function TreeBranch({
           </span>
 
           {node.truncated && (
-            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            <span className="rounded bg-secondary px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
               depth limit
             </span>
           )}
 
           {hasCounts && (
-            <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
+            <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums">
               {node.counts.added > 0 && (
                 <span className="text-change-added">+{node.counts.added}</span>
               )}
@@ -262,7 +262,7 @@ function TreeBranch({
             </div>
           )}
 
-          <div className="flex w-5 justify-end">
+          <div className="flex w-6 justify-end">
             <StatusPip status={node.status} />
           </div>
         </CollapsibleTrigger>
@@ -273,7 +273,7 @@ function TreeBranch({
           <div className="relative">
             <span
               className="pointer-events-none absolute top-0 bottom-0 w-px bg-border/60"
-              style={{ left: `${indentPx + 6}px` }}
+              style={{ left: `${indentRem + 0.4375}rem` }}
             />
             {node.children.map((child) => (
               <TreeBranch
@@ -314,7 +314,7 @@ export function TreeView({
 
   return (
     <ScrollArea className="min-h-0 flex-1">
-      <div className="px-2 py-2">
+      <div className="px-2.5 py-2">
         {nodes.map((node) => (
           <TreeBranch
             key={node.path}

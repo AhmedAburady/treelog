@@ -54,11 +54,11 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
+    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
       {/* Native macOS overlay titlebar drag region (leaves room for traffic lights) */}
       <div
         data-tauri-drag-region
-        className="flex h-10 shrink-0 items-center justify-end px-2.5"
+        className="flex h-11 shrink-0 items-center justify-end px-3"
       >
         <div className="flex items-center gap-1">
           {folderPath && (
@@ -67,10 +67,10 @@ export function Sidebar({
                 render={
                   <Button
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon-sm"
                     onClick={onRescan}
                     disabled={isScanning}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="size-7 text-muted-foreground hover:text-foreground"
                   />
                 }
               >
@@ -84,13 +84,13 @@ export function Sidebar({
               render={
                 <Button
                   variant="ghost"
-                  size="icon-xs"
+                  size="icon-sm"
                   onClick={onOpenFolderDialog}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="size-7 text-muted-foreground hover:text-foreground"
                 />
               }
             >
-              <Plus className="size-3.5" />
+              <Plus className="size-4" />
             </TooltipTrigger>
             <TooltipContent side="bottom">Add folder</TooltipContent>
           </Tooltip>
@@ -98,33 +98,33 @@ export function Sidebar({
       </div>
 
       {/* Stable Folders list (never reorders on click) */}
-      <div className="px-2 pb-2.5">
-        <div className="mb-1.5 flex items-center justify-between px-2">
-          <span className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+      <div className="px-2.5 pb-3">
+        <div className="flex h-6 items-center px-2">
+          <span className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
             Folders
           </span>
         </div>
 
         {folders.length === 0 ? (
-          <div className="px-1">
+          <div className="mt-1 px-1">
             <Button
               variant="secondary"
               size="sm"
               onClick={onOpenFolderDialog}
               className="w-full justify-start gap-2 text-xs"
             >
-              <FolderOpen className="size-3.5" />
+              <FolderOpen className="size-4" />
               Open folder…
             </Button>
           </div>
         ) : (
-          <div className="space-y-0.5">
+          <div className="mt-0.5 space-y-0.5">
             {folders.map((path) => {
               const active = path === folderPath;
               return (
                 <div
                   key={path}
-                  className={`group flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors ${
+                  className={`group flex h-8 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] transition-colors ${
                     active
                       ? "bg-sidebar-accent text-foreground"
                       : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
@@ -137,9 +137,9 @@ export function Sidebar({
                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
                   >
                     {active ? (
-                      <FolderOpen className="size-3.5 shrink-0 text-foreground/80" />
+                      <FolderOpen className="size-4 shrink-0 text-foreground/80" />
                     ) : (
-                      <Folder className="size-3.5 shrink-0 opacity-65" />
+                      <Folder className="size-4 shrink-0 opacity-65" />
                     )}
                     <span className="truncate font-medium">{folderBasename(path)}</span>
                   </button>
@@ -152,7 +152,7 @@ export function Sidebar({
                     title="Remove from sidebar"
                     className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
                   >
-                    <X className="size-3" />
+                    <X className="size-3.5" />
                   </button>
                 </div>
               );
@@ -164,25 +164,15 @@ export function Sidebar({
       <Separator className="bg-sidebar-border" />
 
       {/* Git commit history */}
-      <div className="flex min-h-0 flex-1 flex-col pt-3">
-        <div className="flex items-center justify-between px-4 pb-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-            <History className="size-3" />
+      <div className="flex min-h-0 flex-1 flex-col pt-2.5">
+        <div className="flex h-6 shrink-0 items-center px-4">
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+            <History className="size-3.5" />
             History
           </div>
-          {selectedRev && (
-            <button
-              type="button"
-              onClick={() => onSelectRev(null)}
-              className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <X className="size-2.5" />
-              Current
-            </button>
-          )}
         </div>
 
-        <ScrollArea className="min-h-0 flex-1 px-2 pb-3">
+        <ScrollArea className="min-h-0 flex-1 px-2.5 pt-1 pb-3">
           {!folderPath ? (
             <div className="px-2 py-4 text-xs text-muted-foreground">
               Open a folder containing <code className="text-foreground/80">declutter.json</code> to
@@ -203,13 +193,13 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={() => onSelectRev(null)}
-                className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[0.8125rem] transition-colors ${
                   selectedRev === null
                     ? "bg-sidebar-accent text-foreground"
                     : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
                 }`}
               >
-                <span className="size-1.5 shrink-0 rounded-full bg-foreground/70" />
+                <span className="size-2 shrink-0 rounded-full bg-foreground/70" />
                 <span className="flex-1 truncate font-medium">Current (working)</span>
               </button>
 
@@ -220,24 +210,24 @@ export function Sidebar({
                     key={commit.hash}
                     type="button"
                     onClick={() => onSelectRev(isSelected ? null : commit.hash)}
-                    className={`flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors ${
+                    className={`flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left transition-colors ${
                       isSelected
                         ? "bg-sidebar-accent text-foreground"
                         : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="flex items-center gap-1 font-medium text-foreground/90">
-                        <GitCommitHorizontal className="size-3 shrink-0 opacity-60" />
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="flex items-center gap-1.5 font-medium text-foreground/90">
+                        <GitCommitHorizontal className="size-3.5 shrink-0 opacity-60" />
                         {formatCommitDate(commit.date)}
                       </span>
-                      <span className="font-mono text-[10px] opacity-60">
+                      <span className="font-mono text-[0.6875rem] opacity-60">
                         {formatCommitTime(commit.date)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pl-4 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 pl-5 text-xs">
                       <span className="truncate opacity-80">{commit.message}</span>
-                      <span className="shrink-0 font-mono text-[10px] opacity-50">
+                      <span className="shrink-0 font-mono text-[0.6875rem] opacity-50">
                         {commit.short_hash}
                       </span>
                     </div>
@@ -250,16 +240,16 @@ export function Sidebar({
       </div>
 
       {/* Subtle footer with Settings button */}
-      <div className="flex h-7 shrink-0 items-center justify-between border-t border-sidebar-border px-2">
+      <div className="flex h-8 shrink-0 items-center justify-between border-t border-sidebar-border px-2.5">
         <button
           type="button"
           onClick={onOpenSettings}
-          className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          className="flex items-center gap-1.5 rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
         >
-          <Settings className="size-3" />
+          <Settings className="size-3.5" />
           Settings
         </button>
-        <span className="pr-1 font-mono text-[10px] text-muted-foreground/60">⌘,</span>
+        <span className="pr-1 font-mono text-[0.6875rem] text-muted-foreground/60">⌘,</span>
       </div>
     </aside>
   );

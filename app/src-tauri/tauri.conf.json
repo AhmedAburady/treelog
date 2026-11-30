@@ -22,9 +22,8 @@
         "hiddenTitle": true,
         "trafficLightPosition": {
           "x": 16,
-          "y": 20
-        },
-        "zoomHotkeysEnabled": true
+          "y": 22
+        }
       }
     ],
     "security": {

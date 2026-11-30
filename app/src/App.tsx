@@ -324,15 +324,15 @@ export default function App() {
           {/* Minimal draggable top control strip (no web header) */}
           <div
             data-tauri-drag-region
-            className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-3"
+            className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3"
           >
-            <div className="relative flex w-60 max-w-full items-center">
-              <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
+            <div className="relative flex w-64 max-w-full items-center">
+              <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter files and folders…"
-                className="h-7 border-transparent bg-secondary/70 pl-8 pr-7 text-xs placeholder:text-muted-foreground/70 hover:bg-secondary focus:border-border focus:bg-secondary"
+                className="h-8 border-transparent bg-secondary/70 pl-8 pr-7 text-[0.8125rem] placeholder:text-muted-foreground/70 hover:bg-secondary focus:border-border focus:bg-secondary"
               />
               {search && (
                 <button
@@ -340,7 +340,7 @@ export default function App() {
                   onClick={() => setSearch("")}
                   className="absolute right-2 text-muted-foreground hover:text-foreground"
                 >
-                  <X className="size-3" />
+                  <X className="size-3.5" />
                 </button>
               )}
             </div>
@@ -348,7 +348,7 @@ export default function App() {
             <div className="flex items-center gap-2">
               {isDiffActive && diff && (
                 <>
-                  <div className="flex items-center gap-2 rounded-md bg-secondary/70 px-2 py-1 font-mono text-[11px] tabular-nums">
+                  <div className="flex items-center gap-2 rounded-md bg-secondary/70 px-2.5 py-1 font-mono text-xs tabular-nums">
                     <span className="text-change-added">+{diff.counts.added}</span>
                     <span className="text-change-modified">~{diff.counts.modified}</span>
                     <span className="text-change-deleted">-{diff.counts.deleted}</span>
@@ -368,13 +368,13 @@ export default function App() {
                   >
                     <ToggleGroupItem
                       value="commit"
-                      className="h-6 rounded-sm px-2 text-[11px] data-pressed:bg-accent data-pressed:text-foreground"
+                      className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
                     >
                       This commit
                     </ToggleGroupItem>
                     <ToggleGroupItem
                       value="since"
-                      className="h-6 rounded-sm px-2 text-[11px] data-pressed:bg-accent data-pressed:text-foreground"
+                      className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
                     >
                       Since → now
                     </ToggleGroupItem>
@@ -393,13 +393,13 @@ export default function App() {
                   >
                     <ToggleGroupItem
                       value="all"
-                      className="h-6 rounded-sm px-2 text-[11px] data-pressed:bg-accent data-pressed:text-foreground"
+                      className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
                     >
                       All
                     </ToggleGroupItem>
                     <ToggleGroupItem
                       value="changes"
-                      className="h-6 rounded-sm px-2 text-[11px] data-pressed:bg-accent data-pressed:text-foreground"
+                      className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
                     >
                       Changes
                     </ToggleGroupItem>
@@ -415,7 +415,7 @@ export default function App() {
               >
                 <SelectTrigger
                   size="sm"
-                  className="h-7 border-transparent bg-secondary/70 px-2 text-xs hover:bg-secondary"
+                  className="h-8 border-transparent bg-secondary/70 px-2.5 text-xs hover:bg-secondary"
                 >
                   <SelectValue>{DEPTH_LABELS[maxDepth] ?? "All"}</SelectValue>
                 </SelectTrigger>
@@ -434,14 +434,14 @@ export default function App() {
                     render={
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         onClick={handleExpandAll}
                         disabled={!diff}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="size-7 text-muted-foreground hover:text-foreground"
                       />
                     }
                   >
-                    <ChevronsUpDown className="size-3.5" />
+                    <ChevronsUpDown className="size-4" />
                   </TooltipTrigger>
                   <TooltipContent side="bottom">Expand all</TooltipContent>
                 </Tooltip>
@@ -451,14 +451,14 @@ export default function App() {
                     render={
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         onClick={handleCollapseAll}
                         disabled={!diff}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="size-7 text-muted-foreground hover:text-foreground"
                       />
                     }
                   >
-                    <ChevronsDownUp className="size-3.5" />
+                    <ChevronsDownUp className="size-4" />
                   </TooltipTrigger>
                   <TooltipContent side="bottom">Collapse all</TooltipContent>
                 </Tooltip>
@@ -488,7 +488,7 @@ export default function App() {
               />
 
               {/* Subtle bottom status bar */}
-              <div className="flex h-7 shrink-0 items-center justify-between border-t border-border px-3 text-[11px] text-muted-foreground tabular-nums">
+              <div className="flex h-8 shrink-0 items-center justify-between border-t border-border px-3 text-xs text-muted-foreground tabular-nums">
                 <span>
                   {copiedNotice
                     ? copiedNotice

@@ -11,8 +11,9 @@
 - `src/scanner.rs` — metadata-only, single-threaded directory walker with `.declutterignore` support and unit tests.
 - `src/cli.rs` — `clap` CLI definition.
 - `src/main.rs` — thin binary entrypoint.
-- `mise.toml` — pinned latest stable toolchains (`rust` with `clippy`, `rustfmt`, `rust-src`; `just`; frontend tools when added).
-- `justfile` — command runner for all build, check, and install tasks.
+- `app/` — Tauri v2 (`2.13`) + React (`19`) + TypeScript + Vite (`8`) + Bun desktop viewer; `app/src-tauri/` depends on the root `declutter` library crate and uses `tauri-plugin-dialog` + `tauri-plugin-opener` (configured in `app/src-tauri/capabilities/default.json`).
+- `mise.toml` — pinned latest stable toolchains (`rust` with `clippy`, `rustfmt`, `rust-src`; `bun`; `just`).
+- `justfile` — command runner for all CLI and desktop app tasks (`just check` checks both).
 
 ## Architecture Contracts
 

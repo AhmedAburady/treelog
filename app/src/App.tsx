@@ -1,4 +1,11 @@
-import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, X } from "lucide-react";
@@ -92,6 +99,7 @@ export default function App() {
   const [isCommitting, setIsCommitting] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [, startTransition] = useTransition();
 
   const deferredSearch = useDeferredValue(search);
@@ -266,6 +274,10 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
         setSettingsOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
       }
     };
     window.addEventListener("contextmenu", onContextMenu);
@@ -378,6 +390,7 @@ export default function App() {
           <TopToolbar
             title={folderState?.folder_name ?? null}
             search={search}
+            searchInputRef={searchInputRef}
             onSearchChange={setSearch}
             showCommitMode={isCommitSelected}
             showDiffControls={hasActiveDiff}

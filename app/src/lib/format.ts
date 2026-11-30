@@ -1,5 +1,10 @@
 import type { DiffNode } from "@/types";
 
+export const MOD_KEY =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent)
+    ? "⌘"
+    : "Ctrl";
+
 export function formatSize(bytes: number): string {
   const kb = 1024;
   const mb = kb * 1024;

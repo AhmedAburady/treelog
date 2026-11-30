@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   Sidebar as ShadcnSidebar,
   SidebarContent,
@@ -32,7 +33,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatCommitDate, formatCommitTime } from "@/lib/format";
+import { formatCommitDate, formatCommitTime, MOD_KEY } from "@/lib/format";
 import { type CommitInfo, type DiffCounts, hasAnyChanges } from "@/types";
 
 interface AppSidebarProps {
@@ -326,9 +327,10 @@ export function AppSidebar({
             <SidebarMenuButton onClick={onOpenSettings}>
               <Settings />
               <span>Settings</span>
-              <span className="ml-auto font-mono text-[0.6875rem] text-muted-foreground/60">
-                ⌘,
-              </span>
+              <KbdGroup className="ml-auto">
+                <Kbd>{MOD_KEY}</Kbd>
+                <Kbd>,</Kbd>
+              </KbdGroup>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

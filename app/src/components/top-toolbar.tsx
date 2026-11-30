@@ -1,6 +1,8 @@
+import type { RefObject } from "react";
 import { ChevronsDownUp, ChevronsUpDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   Select,
   SelectContent,
@@ -16,6 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { MOD_KEY } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { DiffCounts } from "@/types";
 
@@ -32,6 +35,7 @@ const DEPTH_LABELS: Record<string, string> = {
 interface TopToolbarProps {
   title: string | null;
   search: string;
+  searchInputRef: RefObject<HTMLInputElement | null>;
   onSearchChange: (value: string) => void;
   showCommitMode: boolean;
   showDiffControls: boolean;
@@ -50,6 +54,7 @@ interface TopToolbarProps {
 export function TopToolbar({
   title,
   search,
+  searchInputRef,
   onSearchChange,
   showCommitMode,
   showDiffControls,
@@ -151,13 +156,14 @@ export function TopToolbar({
           <div className="relative flex min-w-44 flex-1 max-w-sm items-center">
             <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
             <Input
+              ref={searchInputRef}
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Filter files and folders…"
               aria-label="Filter files and folders"
-              className="h-7 border-transparent bg-secondary/70 pl-8 pr-7 text-xs placeholder:text-muted-foreground/70 hover:bg-secondary focus:border-border focus:bg-secondary"
+              className="h-7 border-transparent bg-secondary/70 pl-8 pr-14 text-xs placeholder:text-muted-foreground/70 hover:bg-secondary focus:border-border focus:bg-secondary"
             />
-            {search && (
+            {search ? (
               <button
                 type="button"
                 aria-label="Clear filter"
@@ -166,6 +172,11 @@ export function TopToolbar({
               >
                 <X className="size-3.5" />
               </button>
+            ) : (
+              <KbdGroup className="pointer-events-none absolute right-1.5">
+                <Kbd className="h-4 min-w-4 text-[0.625rem]">{MOD_KEY}</Kbd>
+                <Kbd className="h-4 min-w-4 text-[0.625rem]">/</Kbd>
+              </KbdGroup>
             )}
           </div>
 

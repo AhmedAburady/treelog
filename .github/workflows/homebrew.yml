@@ -1,0 +1,67 @@
+# Publishes each release to the Homebrew tap (treelog-app/homebrew-tap): writes the `treelog`
+# cask and `tl` formula with the release's checksums and pushes them. Runs when a release is
+# published (release.yml only creates a draft, whose assets are not public yet).
+# Needs the HOMEBREW_TAP_TOKEN secret: a fine-grained token with Contents read/write on
+# treelog-app/homebrew-tap only. See docs/releasing.md.
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish to the tap (e.g. v0.1.0)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: homebrew-tap
+  cancel-in-progress: false
+
+jobs:
+  tap:
+    name: Update Homebrew tap
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: treelog-app/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets \
+            --pattern "Treelog_${version}_aarch64.dmg" \
+            --pattern tl-macos-aarch64.tar.gz \
+            --pattern tl-linux-x86_64.tar.gz
+
+      - name: Write cask and formula
+        run: scripts/update-homebrew-tap.sh "${TAG#v}" assets tap
+
+      - name: Commit and push to the tap
+        working-directory: tap
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tap already up to date for $TAG"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "treelog ${TAG#v}"
+          git push

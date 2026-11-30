@@ -22,6 +22,12 @@ gh secret set APPLE_API_KEY_P8 -R "$R" --env release < AuthKey_<key-id>.p8
 
 The signing identity (`Developer ID Application: ...`) is read automatically from the certificate at build time.
 
+4. For Homebrew, create a **fine-grained personal access token** with **Repository access: only `treelog-app/homebrew-tap`** and **Permissions → Contents: Read and write**, then store it as a repository secret:
+
+```bash
+gh secret set HOMEBREW_TAP_TOKEN -R "$R"
+```
+
 ## Cutting a Release
 
 1. Update the version to the same `X.Y.Z` in all three files and commit to `main`:
@@ -34,3 +40,11 @@ The signing identity (`Developer ID Application: ...`) is read automatically fro
    - **`macos`** — builds from scratch (`cache: false`), signs & notarizes `Treelog.app`, notarizes & staples the styled `.dmg`, signs `tl`, runs Gatekeeper verification (`codesign`, `stapler validate`, `spctl`), and uploads `Treelog_<ver>_aarch64.dmg`, `Treelog.dmg`, and `tl-macos-aarch64.tar.gz`.
    - **`linux`** — builds from scratch, packages `Treelog_<ver>_amd64.AppImage`, `Treelog.AppImage`, and `tl-linux-x86_64.tar.gz`, and uploads them to the same draft release.
 4. Download the `.dmg` / `.AppImage` from the draft release on GitHub, verify it opens cleanly without Gatekeeper warnings, then click **Publish release**.
+5. Publishing triggers `.github/workflows/homebrew.yml`, which downloads the release assets, writes the `treelog` cask and `tl` formula with fresh checksums (`scripts/update-homebrew-tap.sh`), and pushes them to [`treelog-app/homebrew-tap`](https://github.com/treelog-app/homebrew-tap). Users then get it with:
+
+```bash
+brew install --cask treelog-app/tap/treelog   # desktop app (macOS Apple Silicon)
+brew install treelog-app/tap/tl               # CLI (macOS Apple Silicon, Linux x86_64)
+```
+
+To re-publish an existing release to the tap, run **Actions → Homebrew → Run workflow** with its tag.

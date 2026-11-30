@@ -71,6 +71,19 @@ app-dev:
 app-build:
     cd app && bun run tauri build
 
+# Rebuild the legacy app icons (icns/ico/png, used before macOS 26) from the Icon Composer file
+[group('app')]
+app-icon:
+    "$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" app/src-tauri/icons/Treelog.icon --export-image --output-file app/src-tauri/icons/app-icon.png --platform macOS --rendition Default --width 1024 --height 1024 --scale 1 </dev/null >/dev/null
+    cd app && bun run tauri icon src-tauri/icons/app-icon.png
+    rm -rf app/src-tauri/icons/android app/src-tauri/icons/ios app/src-tauri/icons/64x64.png
+    tiffutil -cathidpicheck app/src-tauri/icons/dmg-background.png app/src-tauri/icons/dmg-background@2x.png -out app/src-tauri/icons/dmg-background.tiff
+
+# Open the app icon in Xcode's Icon Composer (save, then run `just app-icon`)
+[group('app')]
+app-icon-edit:
+    open -a "Icon Composer" app/src-tauri/icons/Treelog.icon
+
 # Check the Tauri frontend and Rust backend (types, build, fmt, clippy, tests)
 [group('app')]
 app-check:

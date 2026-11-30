@@ -64,7 +64,7 @@ export function TopToolbar({
   onExpandAll,
   onCollapseAll,
 }: TopToolbarProps) {
-  const { state } = useSidebar();
+  const { state, isMobile } = useSidebar();
 
   return (
     <div className="shrink-0 border-b border-border">
@@ -73,13 +73,13 @@ export function TopToolbar({
         data-tauri-drag-region
         className={cn(
           "flex h-10 items-center gap-2 px-3",
-          state === "collapsed" && "pl-20",
+          (state === "collapsed" || isMobile) && "pl-20",
         )}
       >
         <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
         <Separator
           orientation="vertical"
-          className="mr-1 data-[orientation=vertical]:h-4"
+          className="mr-1 data-vertical:h-4 data-vertical:self-center"
         />
         <span className="pointer-events-none min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
           {title ?? "Treelog"}

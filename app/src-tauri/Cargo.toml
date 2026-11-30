@@ -1,6 +1,6 @@
 [package]
 name = "treelog-app"
-version = "0.1.1"
+version = "0.1.2"
 description = "Desktop viewer for .treelog.json folder trees and git diffs"
 authors = ["treelog"]
 edition = "2024"

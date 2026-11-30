@@ -1,0 +1,5 @@
+[tools]
+# Rust toolchain, installed through rustup by mise, with clippy, rustfmt, and rust-src (for rust-analyzer)
+rust = { version = "1.100.1", components = ["clippy", "rustfmt", "rust-src"] }
+# The command runner for every recipe (justfile)
+just = "1.59.0"

@@ -1,10 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, X } from "lucide-react";
+import { EyeOff, FolderOpen, X } from "lucide-react";
 import { InitFolderCard } from "@/components/init-folder-card";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { AppSidebar } from "@/components/sidebar";
 import { TopToolbar } from "@/components/top-toolbar";
 import { TreeView } from "@/components/tree-view";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
@@ -12,7 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppUpdate } from "@/hooks/use-app-update";
 import { useTreelogFolder } from "@/hooks/use-treelog-folder";
 import { useWindowZoom } from "@/hooks/use-window-zoom";
-import { countTotals, filterTree, formatSize } from "@/lib/format";
+import { countTotals, filterTree, formatSize, hiddenFilesSentence } from "@/lib/format";
 import { type DiffCounts, hasAnyChanges } from "@/types";
 
 const EMPTY_COUNTS: DiffCounts = { added: 0, deleted: 0, modified: 0, moved: 0 };
@@ -170,11 +171,34 @@ export default function App() {
             </div>
           )}
 
+          {treelog.folderState?.initialized && treelog.folderState.hidden_files.length > 0 && (
+            <div className="border-b border-border px-3 py-2">
+              <Alert className="text-xs">
+                <EyeOff />
+                <AlertDescription className="text-xs">
+                  {hiddenFilesSentence(treelog.folderState.hidden_files)} by{" "}
+                  <code className="text-foreground/85">.gitignore</code>.
+                </AlertDescription>
+                <AlertAction>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    disabled={treelog.isUnhiding}
+                    onClick={() => void treelog.unhideFiles()}
+                  >
+                    {treelog.isUnhiding ? "Fixing…" : "Fix"}
+                  </Button>
+                </AlertAction>
+              </Alert>
+            </div>
+          )}
+
           {treelog.folderState && !treelog.folderState.initialized ? (
             <InitFolderCard
               folderName={treelog.folderState.folder_name}
               folderPath={treelog.folderState.folder_path}
               isGitRepo={treelog.folderState.is_git_repo}
+              hiddenFiles={treelog.folderState.hidden_files}
               isInitializing={treelog.isInitializing}
               onInitialize={(depth, initGit) => void treelog.initFolder(depth, initGit)}
             />

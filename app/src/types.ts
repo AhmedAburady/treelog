@@ -50,6 +50,8 @@ export interface FolderState {
   folder_name: string;
   initialized: boolean;
   is_git_repo: boolean;
+  /** Treelog's files that the repo's ignore rules hide (src-tauri/src/git.rs). */
+  hidden_files: string[];
   commits: CommitInfo[];
   uncommitted_counts: DiffCounts;
   diff: DiffResult | null;

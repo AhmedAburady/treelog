@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { FolderPlus, GitBranch } from "lucide-react";
+import { EyeOff, FolderPlus, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { hiddenFilesSentence } from "@/lib/format";
 import {
   Select,
   SelectContent,
@@ -13,6 +14,8 @@ interface InitFolderCardProps {
   folderName: string;
   folderPath: string;
   isGitRepo: boolean;
+  /** Treelog's files the repo's ignore rules hide; initializing adds exceptions for them. */
+  hiddenFiles: string[];
   isInitializing: boolean;
   onInitialize: (maxDepth: number, initGit: boolean) => void;
 }
@@ -28,6 +31,7 @@ export function InitFolderCard({
   folderName,
   folderPath,
   isGitRepo,
+  hiddenFiles,
   isInitializing,
   onInitialize,
 }: InitFolderCardProps) {
@@ -94,6 +98,18 @@ export function InitFolderCard({
               </span>
             </span>
           </label>
+
+          {initGit && hiddenFiles.length > 0 && (
+            <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+              <EyeOff className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                {hiddenFilesSentence(hiddenFiles)} by{" "}
+                <code className="text-foreground/85">.gitignore</code>. Treelog will add{" "}
+                {hiddenFiles.length === 1 ? "a line" : `${hiddenFiles.length} lines`} to keep{" "}
+                {hiddenFiles.length === 1 ? "it" : "them"} tracked.
+              </span>
+            </p>
+          )}
         </div>
 
         <Button

@@ -53,10 +53,12 @@ fn main() -> Result<()> {
 }
 
 fn commit_snapshot(root: &Path, custom_message: Option<&str>) -> Result<()> {
-    let mut add_args = vec!["add", "-f", DEFAULT_OUTPUT_NAME];
+    let mut paths = vec![DEFAULT_OUTPUT_NAME];
     if root.join(IGNORE_FILENAME).exists() {
-        add_args.push(IGNORE_FILENAME);
+        paths.push(IGNORE_FILENAME);
     }
+    let mut add_args = vec!["add", "-f", "--"];
+    add_args.extend(&paths);
 
     let add_status = Command::new("git")
         .arg("-C")
@@ -71,7 +73,8 @@ fn commit_snapshot(root: &Path, custom_message: Option<&str>) -> Result<()> {
     let diff_status = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["diff", "--cached", "--quiet"])
+        .args(["diff", "--cached", "--quiet", "--"])
+        .args(&paths)
         .status()
         .context("failed to check staged changes")?;
 
@@ -83,7 +86,9 @@ fn commit_snapshot(root: &Path, custom_message: Option<&str>) -> Result<()> {
     let commit_status = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["commit", "-m", msg])
+        // Only Treelog's files: anything else the user staged stays staged.
+        .args(["commit", "-m", msg, "--only", "--"])
+        .args(&paths)
         .status()
         .context("failed to run git commit")?;
     if !commit_status.success() {

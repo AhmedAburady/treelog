@@ -115,3 +115,8 @@ export function countTotals(nodes: DiffNode[]): { files: number; dirs: number; b
 
   return { files, dirs, bytes };
 }
+
+/** "Treelog's files are hidden" or ".treelog.json is hidden", for the `.gitignore` warnings. */
+export function hiddenFilesSentence(files: string[]): string {
+  return files.length === 1 ? `${files[0]} is hidden` : "Treelog's files are hidden";
+}

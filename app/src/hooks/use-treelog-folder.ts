@@ -10,7 +10,41 @@ import {
 } from "@/types";
 
 const FOLDERS_STORAGE_KEY = "treelog.folders";
+const EXPANDED_STORAGE_KEY = "treelog.expanded";
 const FOCUS_COOLDOWN_MS = 2500;
+
+/** Expanded folders of each folder's live tree, by folder path. */
+type SavedExpanded = Record<string, string[]>;
+
+function loadAllExpanded(): SavedExpanded {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(EXPANDED_STORAGE_KEY) ?? "{}");
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as SavedExpanded)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The folders the user left expanded in `folderPath`, or null if never saved. */
+function loadExpanded(folderPath: string): Set<string> | null {
+  const saved = loadAllExpanded()[folderPath];
+  return Array.isArray(saved)
+    ? new Set(saved.filter((v): v is string => typeof v === "string"))
+    : null;
+}
+
+function persistExpanded(folderPath: string, expanded: Set<string> | null) {
+  try {
+    const all = loadAllExpanded();
+    if (expanded) all[folderPath] = [...expanded];
+    else delete all[folderPath];
+    localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function loadSavedFolders(): string[] {
   try {
@@ -45,6 +79,7 @@ export function useTreelogFolder() {
   const [isScanning, setIsScanning] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
+  const [isUnhiding, setIsUnhiding] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -57,8 +92,9 @@ export function useTreelogFolder() {
     setFolderState(state);
     setDiff(state.diff);
     if (resetExpand && state.diff) {
+      const saved = loadExpanded(state.folder_path);
       const initialDepth = hasAnyChanges(state.uncommitted_counts) ? 0 : 1;
-      setExpanded(new Set(collectDirPaths(state.diff.entries, initialDepth)));
+      setExpanded(saved ?? new Set(collectDirPaths(state.diff.entries, initialDepth)));
     }
   }
 
@@ -129,10 +165,31 @@ export function useTreelogFolder() {
     }
   }
 
+  /** Adds `.gitignore` exceptions for Treelog's files and commits them. */
+  async function unhideFiles() {
+    if (!folderState) return;
+    const reqId = ++requestIdRef.current;
+    setError(null);
+    setIsUnhiding(true);
+    try {
+      const state = await invoke<FolderState>("unhide_treelog_files", {
+        folderPath: folderState.folder_path,
+      });
+      if (reqId !== requestIdRef.current) return;
+      applyLoadedState(state, false);
+    } catch (err) {
+      if (reqId !== requestIdRef.current) return;
+      setError(typeof err === "string" ? err : String(err));
+    } finally {
+      setIsUnhiding(false);
+    }
+  }
+
   function removeFolder(path: string) {
     const next = folders.filter((p) => p !== path);
     setFolders(next);
     persistFolders(next);
+    persistExpanded(path, null);
 
     if (folderState?.folder_path === path) {
       if (next.length > 0) {
@@ -198,9 +255,11 @@ export function useTreelogFolder() {
     setSelectedRev(rev);
     if (!rev) {
       setChangesOnly(false);
-      // Zero-IPC instant restore to the in-memory live diff
+      // Zero-IPC instant restore to the in-memory live diff, as the user left it
       if (folderState?.diff) {
         setDiff(folderState.diff);
+        const saved = loadExpanded(folderState.folder_path);
+        if (saved) setExpanded(saved);
       }
       return;
     }
@@ -294,7 +353,8 @@ export function useTreelogFolder() {
         focusInFlightRef.current ||
         isScanning ||
         isCommitting ||
-        isInitializing
+        isInitializing ||
+        isUnhiding
       ) {
         return;
       }
@@ -328,7 +388,16 @@ export function useTreelogFolder() {
     isScanning,
     isCommitting,
     isInitializing,
+    isUnhiding,
   ]);
+
+  // Remember the live tree's expanded folders. A commit's diff expands to show its changes,
+  // which is not the user's choice, so only the live tree is saved.
+  const liveFolderPath =
+    folderState?.initialized && selectedRev === null ? folderState.folder_path : null;
+  useEffect(() => {
+    if (liveFolderPath) persistExpanded(liveFolderPath, expanded);
+  }, [liveFolderPath, expanded]);
 
   // Clean up copy notification timer on unmount
   useEffect(() => {
@@ -351,6 +420,7 @@ export function useTreelogFolder() {
     isScanning,
     isInitializing,
     isCommitting,
+    isUnhiding,
     copiedNotice,
     setChangesOnly,
     clearError: () => setError(null),
@@ -359,6 +429,7 @@ export function useTreelogFolder() {
     removeFolder,
     initFolder,
     commitSnapshot,
+    unhideFiles,
     refreshLive,
     selectRev,
     changeDiffMode,

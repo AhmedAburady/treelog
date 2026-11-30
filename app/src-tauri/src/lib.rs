@@ -18,6 +18,8 @@ pub struct FolderState {
     pub folder_name: String,
     pub initialized: bool,
     pub is_git_repo: bool,
+    /// Treelog's files that the repo's ignore rules hide (`git::hidden_treelog_files`).
+    pub hidden_files: Vec<String>,
     pub commits: Vec<CommitInfo>,
     pub uncommitted_counts: DiffCounts,
     pub diff: Option<DiffResult>,
@@ -76,11 +78,18 @@ fn build_state_from_live(folder: &Path, saved: &TreeIndex, live: &TreeIndex) -> 
 
     let uncommitted_counts = diff.counts;
 
+    let hidden_files = if is_git_repo {
+        git::hidden_treelog_files(folder)
+    } else {
+        Vec::new()
+    };
+
     FolderState {
         folder_path: folder.display().to_string(),
         folder_name,
         initialized: true,
         is_git_repo,
+        hidden_files,
         commits,
         uncommitted_counts,
         diff: Some(diff),
@@ -99,6 +108,7 @@ fn open_folder_sync(folder: &Path) -> Result<FolderState, String> {
             folder_name: folder_display_name(folder),
             initialized: false,
             is_git_repo: git::is_git_repo(folder),
+            hidden_files: git::hidden_treelog_files(folder),
             commits: Vec::new(),
             uncommitted_counts: DiffCounts::default(),
             diff: None,
@@ -136,9 +146,11 @@ async fn init_folder(
             .canonicalize()
             .map_err(|err| format!("failed to access {folder_path}: {err}"))?;
 
-        if init_git {
-            git::init_repo(&folder)?;
-        }
+        let gitignore_changed = if init_git {
+            git::init_repo(&folder)?
+        } else {
+            false
+        };
 
         let depth = if max_depth == 0 {
             None
@@ -149,7 +161,7 @@ async fn init_folder(
         write_index(&folder, &index)?;
 
         if init_git {
-            git::commit_index(&folder, "treelog: initial snapshot")?;
+            git::commit_index(&folder, "treelog: initial snapshot", gitignore_changed)?;
         }
 
         Ok(build_state_from_live(&folder, &index, &index))
@@ -177,10 +189,25 @@ async fn commit_snapshot(
                 .map(str::trim)
                 .filter(|m| !m.is_empty())
                 .unwrap_or("treelog: update snapshot");
-            git::commit_index(&folder, msg)?;
+            git::commit_index(&folder, msg, false)?;
         }
 
         Ok(build_state_from_live(&folder, &live, &live))
+    })
+    .await
+}
+
+/// Adds exceptions to `.gitignore` so it stops hiding Treelog's files, and commits them.
+#[tauri::command]
+async fn unhide_treelog_files(folder_path: String) -> Result<FolderState, String> {
+    run_blocking(move || {
+        let folder = PathBuf::from(&folder_path)
+            .canonicalize()
+            .map_err(|err| format!("failed to access {folder_path}: {err}"))?;
+        if git::unhide_treelog_files(&folder)? {
+            git::commit_gitignore(&folder, "treelog: keep snapshot files tracked")?;
+        }
+        open_folder_sync(&folder)
     })
     .await
 }
@@ -262,6 +289,7 @@ pub fn run() {
             open_folder,
             init_folder,
             commit_snapshot,
+            unhide_treelog_files,
             diff_folder,
             open_item,
             reveal_item,

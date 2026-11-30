@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { SettingsDialog } from "@/components/settings-dialog";
 import { Sidebar } from "@/components/sidebar";
 import { TreeView } from "@/components/tree-view";
 import { useWindowZoom } from "@/hooks/use-window-zoom";
@@ -80,6 +81,8 @@ export default function App() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const deferredSearch = useDeferredValue(search);
@@ -196,6 +199,68 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const onContextMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) {
+        return;
+      }
+      e.preventDefault();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("contextmenu", onContextMenu);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("contextmenu", onContextMenu);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  function fullItemPath(relPath: string): string | null {
+    if (!folderState) return null;
+    const base = folderState.folder_path.replace(/\/+$/, "");
+    return `${base}/${relPath}`;
+  }
+
+  async function handleOpenNode(relPath: string) {
+    const full = fullItemPath(relPath);
+    if (!full) return;
+    setError(null);
+    try {
+      await invoke("open_item", { path: full });
+    } catch (err) {
+      setError(typeof err === "string" ? err : String(err));
+    }
+  }
+
+  async function handleRevealNode(relPath: string) {
+    const full = fullItemPath(relPath);
+    if (!full) return;
+    setError(null);
+    try {
+      await invoke("reveal_item", { path: full });
+    } catch (err) {
+      setError(typeof err === "string" ? err : String(err));
+    }
+  }
+
+  async function handleCopyPath(relPath: string, relative: boolean) {
+    const text = relative ? relPath : fullItemPath(relPath);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedNotice(relative ? "Copied relative path" : "Copied path");
+      window.setTimeout(() => setCopiedNotice(null), 1600);
+    } catch (err) {
+      setError(`failed to copy path: ${String(err)}`);
+    }
+  }
+
   const numericDepth = Number(maxDepth) || 0;
 
   const visibleNodes = useMemo(() => {
@@ -252,6 +317,7 @@ export default function App() {
           onRemoveFolder={handleRemoveFolder}
           onRescan={handleRescan}
           onSelectRev={handleSelectRev}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         <main className="flex min-w-0 flex-1 flex-col bg-background">
@@ -416,14 +482,19 @@ export default function App() {
                 expanded={expanded}
                 forceExpand={forceExpand}
                 onToggleDir={handleToggleDir}
+                onOpenNode={handleOpenNode}
+                onRevealNode={handleRevealNode}
+                onCopyPath={handleCopyPath}
               />
 
               {/* Subtle bottom status bar */}
               <div className="flex h-7 shrink-0 items-center justify-between border-t border-border px-3 text-[11px] text-muted-foreground tabular-nums">
                 <span>
-                  {totals
-                    ? `${totals.files} files · ${totals.dirs} folders · ${formatSize(totals.bytes)}`
-                    : ""}
+                  {copiedNotice
+                    ? copiedNotice
+                    : totals
+                      ? `${totals.files} files · ${totals.dirs} folders · ${formatSize(totals.bytes)}`
+                      : ""}
                 </span>
                 <span>
                   {isDiffActive
@@ -460,6 +531,7 @@ export default function App() {
             </div>
           )}
         </main>
+        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </div>
     </TooltipProvider>
   );

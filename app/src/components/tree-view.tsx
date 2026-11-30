@@ -1,10 +1,26 @@
-import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
+import {
+  ChevronRight,
+  Clipboard,
+  Copy,
+  ExternalLink,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderSearch,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatSize } from "@/lib/format";
 import type { DiffNode, DiffStatus } from "@/types";
@@ -14,6 +30,9 @@ interface TreeViewProps {
   expanded: Set<string>;
   forceExpand: boolean;
   onToggleDir: (path: string) => void;
+  onOpenNode: (relPath: string) => void;
+  onRevealNode: (relPath: string) => void;
+  onCopyPath: (relPath: string, relative: boolean) => void;
 }
 
 function statusRowClass(status: DiffStatus): string {
@@ -58,12 +77,58 @@ function StatusPip({ status }: { status: DiffStatus }) {
   );
 }
 
+interface NodeContextMenuProps {
+  relPath: string;
+  isDeleted: boolean;
+  onOpenNode: (relPath: string) => void;
+  onRevealNode: (relPath: string) => void;
+  onCopyPath: (relPath: string, relative: boolean) => void;
+  children: React.ReactNode;
+}
+
+function NodeContextMenu({
+  relPath,
+  isDeleted,
+  onOpenNode,
+  onRevealNode,
+  onCopyPath,
+  children,
+}: NodeContextMenuProps) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
+      <ContextMenuContent className="w-44">
+        <ContextMenuItem disabled={isDeleted} onClick={() => onOpenNode(relPath)}>
+          <ExternalLink className="size-3.5" />
+          Open
+        </ContextMenuItem>
+        <ContextMenuItem disabled={isDeleted} onClick={() => onRevealNode(relPath)}>
+          <FolderSearch className="size-3.5" />
+          Reveal in Finder
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => onCopyPath(relPath, false)}>
+          <Copy className="size-3.5" />
+          Copy Path
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => onCopyPath(relPath, true)}>
+          <Clipboard className="size-3.5" />
+          Copy Relative Path
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
 interface TreeBranchProps {
   node: DiffNode;
   depth: number;
   expanded: Set<string>;
   forceExpand: boolean;
   onToggleDir: (path: string) => void;
+  onOpenNode: (relPath: string) => void;
+  onRevealNode: (relPath: string) => void;
+  onCopyPath: (relPath: string, relative: boolean) => void;
 }
 
 function TreeBranch({
@@ -72,48 +137,64 @@ function TreeBranch({
   expanded,
   forceExpand,
   onToggleDir,
+  onOpenNode,
+  onRevealNode,
+  onCopyPath,
 }: TreeBranchProps) {
   const indentPx = depth * 16 + 10;
 
   if (node.kind === "file") {
     const isDeleted = node.status === "deleted";
     return (
-      <div
-        className={`group flex h-7 items-center gap-2 rounded-md pr-3 text-[13px] transition-colors ${statusRowClass(node.status)}`}
-        style={{ paddingLeft: `${indentPx + 18}px` }}
+      <NodeContextMenu
+        relPath={node.path}
+        isDeleted={isDeleted}
+        onOpenNode={onOpenNode}
+        onRevealNode={onRevealNode}
+        onCopyPath={onCopyPath}
       >
-        <FileText className="size-3.5 shrink-0 text-muted-foreground/70" />
-        <span
-          className={`min-w-0 flex-1 truncate select-text ${
-            isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
-          }`}
-          title={node.path}
+        <div
+          onDoubleClick={() => {
+            if (!isDeleted) onOpenNode(node.path);
+          }}
+          className={`group flex h-7 items-center gap-2 rounded-md pr-3 text-[13px] transition-colors ${statusRowClass(node.status)}`}
+          style={{ paddingLeft: `${indentPx + 18}px` }}
         >
-          {node.name}
-        </span>
+          <FileText className="size-3.5 shrink-0 text-muted-foreground/70" />
+          <span
+            className={`min-w-0 flex-1 truncate ${
+              isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
+            }`}
+            title={node.path}
+          >
+            {node.name}
+          </span>
 
-        <div className="flex shrink-0 items-center gap-3 text-[11px] tabular-nums text-muted-foreground">
-          {node.status === "modified" && node.old_size !== undefined && node.old_size !== node.size ? (
-            <span>
-              <span className="line-through opacity-60">{formatSize(node.old_size)}</span>
-              {" → "}
-              <span className="text-change-modified">{formatSize(node.size)}</span>
-            </span>
-          ) : (
-            <span>{formatSize(node.size)}</span>
-          )}
+          <div className="flex shrink-0 items-center gap-3 text-[11px] tabular-nums text-muted-foreground">
+            {node.status === "modified" &&
+            node.old_size !== undefined &&
+            node.old_size !== node.size ? (
+              <span>
+                <span className="line-through opacity-60">{formatSize(node.old_size)}</span>
+                {" → "}
+                <span className="text-change-modified">{formatSize(node.size)}</span>
+              </span>
+            ) : (
+              <span>{formatSize(node.size)}</span>
+            )}
 
-          {node.modified && (
-            <span className="w-[74px] text-right text-muted-foreground/80">
-              {node.modified}
-            </span>
-          )}
+            {node.modified && (
+              <span className="w-[74px] text-right text-muted-foreground/80">
+                {node.modified}
+              </span>
+            )}
 
-          <div className="flex w-5 justify-end">
-            <StatusPip status={node.status} />
+            <div className="flex w-5 justify-end">
+              <StatusPip status={node.status} />
+            </div>
           </div>
         </div>
-      </div>
+      </NodeContextMenu>
     );
   }
 
@@ -121,67 +202,71 @@ function TreeBranch({
   const hasChildren = node.children.length > 0;
   const hasCounts =
     node.counts.added > 0 || node.counts.deleted > 0 || node.counts.modified > 0;
+  const isDeleted = node.status === "deleted";
 
   return (
-    <Collapsible
-      open={isOpen}
-      onOpenChange={() => onToggleDir(node.path)}
-    >
-      <CollapsibleTrigger
-        render={
-          <button
-            type="button"
-            className={`group flex h-7 w-full items-center gap-1.5 rounded-md pr-3 text-left text-[13px] transition-colors ${statusRowClass(node.status)}`}
-            style={{ paddingLeft: `${indentPx}px` }}
-          />
-        }
+    <Collapsible open={isOpen} onOpenChange={() => onToggleDir(node.path)}>
+      <NodeContextMenu
+        relPath={node.path}
+        isDeleted={isDeleted}
+        onOpenNode={onOpenNode}
+        onRevealNode={onRevealNode}
+        onCopyPath={onCopyPath}
       >
-        <ChevronRight
-          className={`size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150 ${
-            isOpen ? "rotate-90" : ""
-          } ${hasChildren ? "" : "opacity-25"}`}
-        />
-        {isOpen ? (
-          <FolderOpen className="size-3.5 shrink-0 text-foreground/70" />
-        ) : (
-          <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-        )}
-
-        <span
-          className={`min-w-0 flex-1 truncate font-medium ${
-            node.status === "deleted"
-              ? "line-through text-muted-foreground"
-              : "text-foreground"
-          }`}
-          title={node.path}
+        <CollapsibleTrigger
+          render={
+            <button
+              type="button"
+              className={`group flex h-7 w-full items-center gap-1.5 rounded-md pr-3 text-left text-[13px] transition-colors ${statusRowClass(node.status)}`}
+              style={{ paddingLeft: `${indentPx}px` }}
+            />
+          }
         >
-          {node.name}
-        </span>
+          <ChevronRight
+            className={`size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150 ${
+              isOpen ? "rotate-90" : ""
+            } ${hasChildren ? "" : "opacity-25"}`}
+          />
+          {isOpen ? (
+            <FolderOpen className="size-3.5 shrink-0 text-foreground/70" />
+          ) : (
+            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
 
-        {node.truncated && (
-          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
-            depth limit
+          <span
+            className={`min-w-0 flex-1 truncate font-medium ${
+              isDeleted ? "line-through text-muted-foreground" : "text-foreground"
+            }`}
+            title={node.path}
+          >
+            {node.name}
           </span>
-        )}
 
-        {hasCounts && (
-          <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
-            {node.counts.added > 0 && (
-              <span className="text-change-added">+{node.counts.added}</span>
-            )}
-            {node.counts.modified > 0 && (
-              <span className="text-change-modified">~{node.counts.modified}</span>
-            )}
-            {node.counts.deleted > 0 && (
-              <span className="text-change-deleted">-{node.counts.deleted}</span>
-            )}
+          {node.truncated && (
+            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+              depth limit
+            </span>
+          )}
+
+          {hasCounts && (
+            <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
+              {node.counts.added > 0 && (
+                <span className="text-change-added">+{node.counts.added}</span>
+              )}
+              {node.counts.modified > 0 && (
+                <span className="text-change-modified">~{node.counts.modified}</span>
+              )}
+              {node.counts.deleted > 0 && (
+                <span className="text-change-deleted">-{node.counts.deleted}</span>
+              )}
+            </div>
+          )}
+
+          <div className="flex w-5 justify-end">
+            <StatusPip status={node.status} />
           </div>
-        )}
-
-        <div className="flex w-5 justify-end">
-          <StatusPip status={node.status} />
-        </div>
-      </CollapsibleTrigger>
+        </CollapsibleTrigger>
+      </NodeContextMenu>
 
       {hasChildren && (
         <CollapsibleContent>
@@ -198,6 +283,9 @@ function TreeBranch({
                 expanded={expanded}
                 forceExpand={forceExpand}
                 onToggleDir={onToggleDir}
+                onOpenNode={onOpenNode}
+                onRevealNode={onRevealNode}
+                onCopyPath={onCopyPath}
               />
             ))}
           </div>
@@ -212,6 +300,9 @@ export function TreeView({
   expanded,
   forceExpand,
   onToggleDir,
+  onOpenNode,
+  onRevealNode,
+  onCopyPath,
 }: TreeViewProps) {
   if (nodes.length === 0) {
     return (
@@ -232,6 +323,9 @@ export function TreeView({
             expanded={expanded}
             forceExpand={forceExpand}
             onToggleDir={onToggleDir}
+            onOpenNode={onOpenNode}
+            onRevealNode={onRevealNode}
+            onCopyPath={onCopyPath}
           />
         ))}
       </div>

@@ -5,6 +5,7 @@ import {
   History,
   Plus,
   RefreshCw,
+  Settings,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ interface SidebarProps {
   onRemoveFolder: (path: string) => void;
   onRescan: () => void;
   onSelectRev: (rev: string | null) => void;
+  onOpenSettings: () => void;
 }
 
 function folderBasename(path: string): string {
@@ -49,6 +51,7 @@ export function Sidebar({
   onRemoveFolder,
   onRescan,
   onSelectRev,
+  onOpenSettings,
 }: SidebarProps) {
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
@@ -244,6 +247,19 @@ export function Sidebar({
             </div>
           )}
         </ScrollArea>
+      </div>
+
+      {/* Subtle footer with Settings button */}
+      <div className="flex h-7 shrink-0 items-center justify-between border-t border-sidebar-border px-2">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+        >
+          <Settings className="size-3" />
+          Settings
+        </button>
+        <span className="pr-1 font-mono text-[10px] text-muted-foreground/60">⌘,</span>
       </div>
     </aside>
   );

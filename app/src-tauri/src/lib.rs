@@ -3,9 +3,9 @@ mod git;
 use std::fs;
 use std::path::Path;
 
-use declutter::{DEFAULT_OUTPUT_NAME, DeclutterIndex, DiffResult, ScanOptions, diff_indices, scan};
 use serde::Serialize;
 use tauri_plugin_opener::OpenerExt;
+use treelog::{DEFAULT_OUTPUT_NAME, DeclutterIndex, DiffResult, ScanOptions, diff_indices, scan};
 
 use crate::git::CommitInfo;
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
-const ZOOM_STORAGE_KEY = "declutter.zoom";
+const ZOOM_STORAGE_KEY = "treelog.zoom";
 const BASE_FONT_PX = 16;
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 1.6;

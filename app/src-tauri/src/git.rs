@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::process::Command;
 
-use declutter::{DEFAULT_OUTPUT_NAME, DeclutterIndex};
 use serde::Serialize;
+use treelog::{DEFAULT_OUTPUT_NAME, DeclutterIndex};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CommitInfo {

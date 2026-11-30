@@ -161,19 +161,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
-name = "declutter"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "ignore",
- "jiff",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "errno"
 version = "0.3.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -495,6 +482,19 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys",
+]
+
+[[package]]
+name = "treelog"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "ignore",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

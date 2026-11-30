@@ -76,7 +76,7 @@ export function Sidebar({
               >
                 <RefreshCw className={`size-3.5 ${isScanning ? "animate-spin" : ""}`} />
               </TooltipTrigger>
-              <TooltipContent side="bottom">Rescan declutter.json</TooltipContent>
+              <TooltipContent side="bottom">Rescan .treelog.json</TooltipContent>
             </Tooltip>
           )}
           <Tooltip>
@@ -175,17 +175,17 @@ export function Sidebar({
         <ScrollArea className="min-h-0 flex-1 px-2.5 pt-1 pb-3">
           {!folderPath ? (
             <div className="px-2 py-4 text-xs text-muted-foreground">
-              Open a folder containing <code className="text-foreground/80">declutter.json</code> to
+              Open a folder containing <code className="text-foreground/80">.treelog.json</code> to
               browse its tree and git diffs.
             </div>
           ) : !isGitRepo ? (
             <div className="px-2 py-4 text-xs text-muted-foreground">
               Not a git repository. Initialize git and commit{" "}
-              <code className="text-foreground/80">declutter.json</code> to inspect history.
+              <code className="text-foreground/80">.treelog.json</code> to inspect history.
             </div>
           ) : commits.length === 0 ? (
             <div className="px-2 py-4 text-xs text-muted-foreground">
-              No git commits found for <code className="text-foreground/80">declutter.json</code>{" "}
+              No git commits found for <code className="text-foreground/80">.treelog.json</code>{" "}
               yet.
             </div>
           ) : (

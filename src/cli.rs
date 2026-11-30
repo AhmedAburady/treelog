@@ -3,13 +3,13 @@ use std::path::PathBuf;
 use clap::Parser;
 
 #[derive(Parser, Debug)]
-#[command(name = "declutter", version, about)]
+#[command(name = "tl", version, about)]
 pub struct Cli {
     /// Directory to index
     #[arg(default_value = ".")]
     pub path: PathBuf,
 
-    /// Output file path [default: <PATH>/declutter.json]
+    /// Output file path [default: <PATH>/.treelog.json]
     #[arg(short, long, conflicts_with = "stdout")]
     pub output: Option<PathBuf>,
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Declutter",
+  "productName": "Treelog",
   "version": "0.1.0",
-  "identifier": "com.declutter.app",
+  "identifier": "com.treelog.app",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Declutter",
+        "title": "Treelog",
         "width": 1100,
         "height": 740,
         "minWidth": 720,

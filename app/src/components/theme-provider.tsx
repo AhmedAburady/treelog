@@ -12,7 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 export type Theme = "system" | "light" | "dark";
 
 const THEMES: readonly Theme[] = ["system", "light", "dark"];
-const STORAGE_KEY = "declutter.theme";
+const STORAGE_KEY = "treelog.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 interface ThemeState {

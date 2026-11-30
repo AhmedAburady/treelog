@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Desktop viewer for .treelog.json folder trees and git diffs"
 authors = ["treelog"]
 edition = "2024"
+license = "MIT"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

@@ -88,12 +88,14 @@ export function AppSidebar({
     setCommitMsg("");
   }
 
+  // Left inset: `pl-0` here plus `pl-sidebar-edge` on each section lines content up with the
+  // traffic lights (see --spacing-sidebar-edge in index.css).
   return (
-    <ShadcnSidebar variant="inset">
+    <ShadcnSidebar variant="inset" className="pl-0">
       {/* macOS overlay titlebar spacer (clears traffic lights and drags window) */}
       <SidebarHeader
         data-tauri-drag-region
-        className="h-[calc(56px-1rem)] flex-row items-center justify-end gap-1 px-2 py-0"
+        className="h-titlebar flex-row items-center justify-end gap-1 px-2 py-0"
       >
         {folderPath && initialized && (
           <Tooltip>
@@ -133,7 +135,7 @@ export function AppSidebar({
       </SidebarHeader>
 
       {/* Brand (shadcn sidebar block pattern: SidebarMenuButton size="lg" with a logo square) */}
-      <SidebarHeader className="pt-0">
+      <SidebarHeader className="pt-0 pl-sidebar-edge">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
@@ -151,7 +153,7 @@ export function AppSidebar({
 
       <SidebarContent>
         {/* Stable Folders list */}
-        <SidebarGroup>
+        <SidebarGroup className="pl-sidebar-edge">
           <SidebarGroupLabel>Folders</SidebarGroupLabel>
           <SidebarGroupAction
             title="Add folder"
@@ -208,7 +210,7 @@ export function AppSidebar({
         <SidebarSeparator />
 
         {/* Git commit history */}
-        <SidebarGroup className="flex-1">
+        <SidebarGroup className="flex-1 pl-sidebar-edge">
           <SidebarGroupLabel className="gap-1.5">
             <History className="size-3.5" />
             History
@@ -339,7 +341,7 @@ export function AppSidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="pl-sidebar-edge">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={onOpenSettings}>

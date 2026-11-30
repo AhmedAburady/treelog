@@ -77,7 +77,7 @@ export function TopToolbar({
       <div
         data-tauri-drag-region
         className={cn(
-          "flex h-[calc(56px-1rem)] items-center gap-2 px-3",
+          "flex h-titlebar items-center gap-2 px-3",
           (state === "collapsed" || isMobile) && "pl-20",
         )}
       >

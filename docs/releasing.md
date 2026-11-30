@@ -1,0 +1,36 @@
+# Releasing Treelog
+
+Signed and notarized macOS builds (Apple Silicon `.dmg` + signed `tl` CLI) and Linux x86_64 builds (`.AppImage` + `tl` CLI) are produced by `.github/workflows/release.yml` on GitHub Actions. No signing keys ever touch a developer workstation.
+
+## One-Time GitHub Setup
+
+1. Make the repository **public** (required for free macOS runners and protected Environments on GitHub Free).
+2. Create a GitHub Environment named **`release`**:
+   - **Settings → Environments → New environment → `release`**
+   - Under **Deployment branches and tags**, restrict to **`main`** only.
+3. From the machine holding your Apple Developer ID `.p12` and App Store Connect `.p8` key, upload the 5 secrets to the `release` environment:
+
+```bash
+R="<owner>/treelog"
+
+base64 -w0 <devid>.p12 | gh secret set APPLE_CERTIFICATE -R "$R" --env release
+gh secret set APPLE_CERTIFICATE_PASSWORD -R "$R" --env release
+gh secret set APPLE_API_KEY -R "$R" --env release
+gh secret set APPLE_API_ISSUER -R "$R" --env release
+gh secret set APPLE_API_KEY_P8 -R "$R" --env release < AuthKey_<key-id>.p8
+```
+
+The signing identity (`Developer ID Application: ...`) is read automatically from the certificate at build time.
+
+## Cutting a Release
+
+1. Update the version to the same `X.Y.Z` in all three files and commit to `main`:
+   - `Cargo.toml`
+   - `app/src-tauri/Cargo.toml`
+   - `app/src-tauri/tauri.conf.json`
+2. Go to **Actions → Release → Run workflow** on `main`.
+3. The workflow runs three jobs:
+   - **`prepare`** — verifies all three versions match and creates a **draft** release `vX.Y.Z`.
+   - **`macos`** — builds from scratch (`cache: false`), signs & notarizes `Treelog.app`, notarizes & staples the styled `.dmg`, signs `tl`, runs Gatekeeper verification (`codesign`, `stapler validate`, `spctl`), and uploads `Treelog_<ver>_aarch64.dmg`, `Treelog.dmg`, and `tl-macos-aarch64.tar.gz`.
+   - **`linux`** — builds from scratch, packages `Treelog_<ver>_amd64.AppImage`, `Treelog.AppImage`, and `tl-linux-x86_64.tar.gz`, and uploads them to the same draft release.
+4. Download the `.dmg` / `.AppImage` from the draft release on GitHub, verify it opens cleanly without Gatekeeper warnings, then click **Publish release**.

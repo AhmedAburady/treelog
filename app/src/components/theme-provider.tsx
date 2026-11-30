@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type Theme = "system" | "light" | "dark";
@@ -51,16 +59,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", sync);
   }, [theme]);
 
-  function setTheme(next: Theme) {
+  const setTheme = useCallback((next: Theme) => {
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // ignore storage errors
     }
     setThemeState(next);
-  }
+  }, []);
 
-  return <ThemeContext value={{ theme, setTheme }}>{children}</ThemeContext>;
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+
+  return <ThemeContext value={value}>{children}</ThemeContext>;
 }
 
 export function useTheme(): ThemeState {

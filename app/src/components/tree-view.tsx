@@ -23,16 +23,19 @@ import {
 } from "@/components/ui/context-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatSize } from "@/lib/format";
-import type { DiffNode, DiffStatus } from "@/types";
+import type { DiffDirNode, DiffFileNode, DiffNode, DiffStatus } from "@/types";
 
-interface TreeViewProps {
+interface TreeActions {
+  onOpenNode: (relPath: string) => void;
+  onRevealNode: (relPath: string) => void;
+  onCopyPath: (relPath: string, relative: boolean) => void;
+}
+
+interface TreeViewProps extends TreeActions {
   nodes: DiffNode[];
   expanded: Set<string>;
   forceExpand: boolean;
   onToggleDir: (path: string) => void;
-  onOpenNode: (relPath: string) => void;
-  onRevealNode: (relPath: string) => void;
-  onCopyPath: (relPath: string, relative: boolean) => void;
 }
 
 function statusRowClass(status: DiffStatus): string {
@@ -48,25 +51,24 @@ function statusRowClass(status: DiffStatus): string {
   }
 }
 
+const PIP_STYLES: Record<Exclude<DiffStatus, "unchanged">, { label: string; cls: string }> = {
+  added: {
+    label: "A",
+    cls: "text-change-added border-change-added/30 bg-change-added/10",
+  },
+  modified: {
+    label: "M",
+    cls: "text-change-modified border-change-modified/30 bg-change-modified/10",
+  },
+  deleted: {
+    label: "D",
+    cls: "text-change-deleted border-change-deleted/30 bg-change-deleted/10",
+  },
+};
+
 function StatusPip({ status }: { status: DiffStatus }) {
   if (status === "unchanged") return null;
-
-  const map: Record<Exclude<DiffStatus, "unchanged">, { label: string; cls: string }> = {
-    added: {
-      label: "A",
-      cls: "text-change-added border-change-added/30 bg-change-added/10",
-    },
-    modified: {
-      label: "M",
-      cls: "text-change-modified border-change-modified/30 bg-change-modified/10",
-    },
-    deleted: {
-      label: "D",
-      cls: "text-change-deleted border-change-deleted/30 bg-change-deleted/10",
-    },
-  };
-
-  const { label, cls } = map[status];
+  const { label, cls } = PIP_STYLES[status];
   return (
     <Badge
       variant="outline"
@@ -77,12 +79,9 @@ function StatusPip({ status }: { status: DiffStatus }) {
   );
 }
 
-interface NodeContextMenuProps {
+interface NodeContextMenuProps extends TreeActions {
   relPath: string;
   isDeleted: boolean;
-  onOpenNode: (relPath: string) => void;
-  onRevealNode: (relPath: string) => void;
-  onCopyPath: (relPath: string, relative: boolean) => void;
   children: React.ReactNode;
 }
 
@@ -120,84 +119,82 @@ function NodeContextMenu({
   );
 }
 
-interface TreeBranchProps {
-  node: DiffNode;
-  depth: number;
-  expanded: Set<string>;
-  forceExpand: boolean;
-  onToggleDir: (path: string) => void;
-  onOpenNode: (relPath: string) => void;
-  onRevealNode: (relPath: string) => void;
-  onCopyPath: (relPath: string, relative: boolean) => void;
+function FileSizeLabel({ node }: { node: DiffFileNode }) {
+  const showDelta =
+    node.status === "modified" && node.old_size !== undefined && node.old_size !== node.size;
+  if (!showDelta) return <span>{formatSize(node.size)}</span>;
+
+  return (
+    <span>
+      <span className="line-through opacity-60">{formatSize(node.old_size!)}</span>
+      {" → "}
+      <span className="text-change-modified">{formatSize(node.size)}</span>
+    </span>
+  );
 }
 
-function TreeBranch({
+function FileRow({
+  node,
+  indentRem,
+  actions,
+}: {
+  node: DiffFileNode;
+  indentRem: number;
+  actions: TreeActions;
+}) {
+  const isDeleted = node.status === "deleted";
+  return (
+    <NodeContextMenu relPath={node.path} isDeleted={isDeleted} {...actions}>
+      <div
+        onDoubleClick={() => {
+          if (!isDeleted) actions.onOpenNode(node.path);
+        }}
+        className={`group flex h-8 items-center gap-2 rounded-md pr-3 text-sm transition-colors ${statusRowClass(node.status)}`}
+        style={{ paddingLeft: `${indentRem + 1.25}rem` }}
+      >
+        <FileText className="size-4 shrink-0 text-muted-foreground/70" />
+        <span
+          className={`min-w-0 flex-1 truncate ${
+            isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
+          }`}
+          title={node.path}
+        >
+          {node.name}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-3.5 text-xs tabular-nums text-muted-foreground">
+          <FileSizeLabel node={node} />
+          {node.modified && (
+            <span className="w-[5.25rem] text-right text-muted-foreground/80">
+              {node.modified}
+            </span>
+          )}
+          <div className="flex w-6 justify-end">
+            <StatusPip status={node.status} />
+          </div>
+        </div>
+      </div>
+    </NodeContextMenu>
+  );
+}
+
+function DirRow({
   node,
   depth,
+  indentRem,
   expanded,
   forceExpand,
   onToggleDir,
-  onOpenNode,
-  onRevealNode,
-  onCopyPath,
-}: TreeBranchProps) {
-  const indentRem = depth * 1.125 + 0.625;
-
-  if (node.kind === "file") {
-    const isDeleted = node.status === "deleted";
-    return (
-      <NodeContextMenu
-        relPath={node.path}
-        isDeleted={isDeleted}
-        onOpenNode={onOpenNode}
-        onRevealNode={onRevealNode}
-        onCopyPath={onCopyPath}
-      >
-        <div
-          onDoubleClick={() => {
-            if (!isDeleted) onOpenNode(node.path);
-          }}
-          className={`group flex h-8 items-center gap-2 rounded-md pr-3 text-sm transition-colors ${statusRowClass(node.status)}`}
-          style={{ paddingLeft: `${indentRem + 1.25}rem` }}
-        >
-          <FileText className="size-4 shrink-0 text-muted-foreground/70" />
-          <span
-            className={`min-w-0 flex-1 truncate ${
-              isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
-            }`}
-            title={node.path}
-          >
-            {node.name}
-          </span>
-
-          <div className="flex shrink-0 items-center gap-3.5 text-xs tabular-nums text-muted-foreground">
-            {node.status === "modified" &&
-            node.old_size !== undefined &&
-            node.old_size !== node.size ? (
-              <span>
-                <span className="line-through opacity-60">{formatSize(node.old_size)}</span>
-                {" → "}
-                <span className="text-change-modified">{formatSize(node.size)}</span>
-              </span>
-            ) : (
-              <span>{formatSize(node.size)}</span>
-            )}
-
-            {node.modified && (
-              <span className="w-[5.25rem] text-right text-muted-foreground/80">
-                {node.modified}
-              </span>
-            )}
-
-            <div className="flex w-6 justify-end">
-              <StatusPip status={node.status} />
-            </div>
-          </div>
-        </div>
-      </NodeContextMenu>
-    );
-  }
-
+  actions,
+}: {
+  node: DiffDirNode;
+  depth: number;
+  indentRem: number;
+  expanded: Set<string>;
+  forceExpand: boolean;
+  onToggleDir: (path: string) => void;
+  actions: TreeActions;
+}) {
   const isOpen = forceExpand || expanded.has(node.path);
   const hasChildren = node.children.length > 0;
   const hasCounts =
@@ -206,13 +203,7 @@ function TreeBranch({
 
   return (
     <Collapsible open={isOpen} onOpenChange={() => onToggleDir(node.path)}>
-      <NodeContextMenu
-        relPath={node.path}
-        isDeleted={isDeleted}
-        onOpenNode={onOpenNode}
-        onRevealNode={onRevealNode}
-        onCopyPath={onCopyPath}
-      >
+      <NodeContextMenu relPath={node.path} isDeleted={isDeleted} {...actions}>
         <CollapsibleTrigger
           render={
             <button
@@ -283,15 +274,45 @@ function TreeBranch({
                 expanded={expanded}
                 forceExpand={forceExpand}
                 onToggleDir={onToggleDir}
-                onOpenNode={onOpenNode}
-                onRevealNode={onRevealNode}
-                onCopyPath={onCopyPath}
+                actions={actions}
               />
             ))}
           </div>
         </CollapsibleContent>
       )}
     </Collapsible>
+  );
+}
+
+function TreeBranch({
+  node,
+  depth,
+  expanded,
+  forceExpand,
+  onToggleDir,
+  actions,
+}: {
+  node: DiffNode;
+  depth: number;
+  expanded: Set<string>;
+  forceExpand: boolean;
+  onToggleDir: (path: string) => void;
+  actions: TreeActions;
+}) {
+  const indentRem = depth * 1.125 + 0.625;
+  if (node.kind === "file") {
+    return <FileRow node={node} indentRem={indentRem} actions={actions} />;
+  }
+  return (
+    <DirRow
+      node={node}
+      depth={depth}
+      indentRem={indentRem}
+      expanded={expanded}
+      forceExpand={forceExpand}
+      onToggleDir={onToggleDir}
+      actions={actions}
+    />
   );
 }
 
@@ -312,6 +333,8 @@ export function TreeView({
     );
   }
 
+  const actions: TreeActions = { onOpenNode, onRevealNode, onCopyPath };
+
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="px-2.5 py-2">
@@ -323,9 +346,7 @@ export function TreeView({
             expanded={expanded}
             forceExpand={forceExpand}
             onToggleDir={onToggleDir}
-            onOpenNode={onOpenNode}
-            onRevealNode={onRevealNode}
-            onCopyPath={onCopyPath}
+            actions={actions}
           />
         ))}
       </div>

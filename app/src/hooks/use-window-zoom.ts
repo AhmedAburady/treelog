@@ -31,9 +31,10 @@ function applyRootScale(scale: number) {
  * `setZoom()`, which avoids macOS Core Animation bitmap blurriness at non-1.0 zoom.
  */
 export function useWindowZoom() {
-  const zoomRef = useRef<number>(loadSavedZoom());
+  const zoomRef = useRef<number>(1);
 
   useEffect(() => {
+    zoomRef.current = loadSavedZoom();
     // Keep native webview zoom locked at 1.0 for crisp Retina glyph rendering.
     void getCurrentWebview().setZoom(1);
     applyRootScale(zoomRef.current);

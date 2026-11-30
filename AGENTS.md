@@ -7,7 +7,7 @@
 ## Structure
 
 - `src/lib.rs` — public `treelog` library API re-exporting core types, scanner, and tree-diff engine (shared by `tl` and the desktop backend).
-- `src/model.rs` — `DeclutterIndex` / `Node` (`Dir` / `File`) and deterministic sorting (`compare_nodes`).
+- `src/model.rs` — `TreeIndex` / `Node` (`Dir` / `File`) and deterministic sorting (`compare_nodes`).
 - `src/scanner.rs` — metadata-only, single-threaded directory walker with `.treelogignore` support and unit tests.
 - `src/diff.rs` — deterministic tree diff engine (`Added`, `Deleted`, `Modified`, move/rename detection, per-folder counts).
 - `src/cli.rs` — `clap` CLI definition for `tl`.

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 pub const INDEX_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DeclutterIndex {
+pub struct TreeIndex {
     pub version: u32,
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]

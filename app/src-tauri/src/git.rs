@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 use serde::Serialize;
-use treelog::{DEFAULT_OUTPUT_NAME, DeclutterIndex, IGNORE_FILENAME};
+use treelog::{DEFAULT_OUTPUT_NAME, IGNORE_FILENAME, TreeIndex};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CommitInfo {
@@ -129,8 +129,22 @@ pub fn list_commits(folder_path: &Path) -> Vec<CommitInfo> {
         .collect()
 }
 
+/// Returns `true` if `.treelog.json` exists at `rev`.
+pub fn has_index_at_commit(folder_path: &Path, rev: &str) -> bool {
+    if rev.starts_with('-') || rev.is_empty() {
+        return false;
+    }
+    let spec = format!("{rev}:{DEFAULT_OUTPUT_NAME}");
+    Command::new("git")
+        .arg("-C")
+        .arg(folder_path)
+        .args(["cat-file", "-e", &spec])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 /// Loads `.treelog.json` at a specific git revision.
-pub fn load_index_at_commit(folder_path: &Path, rev: &str) -> Result<DeclutterIndex, String> {
+pub fn load_index_at_commit(folder_path: &Path, rev: &str) -> Result<TreeIndex, String> {
     if rev.starts_with('-') || rev.is_empty() {
         return Err(format!("invalid git revision: {rev}"));
     }

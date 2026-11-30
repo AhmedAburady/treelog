@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{DeclutterIndex, Node};
+use crate::model::{Node, TreeIndex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -74,7 +74,7 @@ pub struct DiffResult {
 
 /// Computes a deterministic tree diff between an optional `base` snapshot and `target`,
 /// including metadata-based move and rename detection.
-pub fn diff_indices(base: Option<&DeclutterIndex>, target: &DeclutterIndex) -> DiffResult {
+pub fn diff_indices(base: Option<&TreeIndex>, target: &TreeIndex) -> DiffResult {
     let mut entries = match base {
         Some(old) => diff_children(&old.entries, &target.entries, ""),
         None => target
@@ -442,7 +442,7 @@ mod tests {
 
     #[test]
     fn computes_added_deleted_and_modified_counts() {
-        let base = DeclutterIndex {
+        let base = TreeIndex {
             version: INDEX_VERSION,
             name: "root".to_string(),
             max_depth: Some(3),
@@ -451,7 +451,7 @@ mod tests {
                 file("old.txt", 50, "2026-08-01"),
             ],
         };
-        let target = DeclutterIndex {
+        let target = TreeIndex {
             version: INDEX_VERSION,
             name: "root".to_string(),
             max_depth: Some(3),
@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn detects_moves_across_folders_and_renames_in_same_folder() {
-        let base = DeclutterIndex {
+        let base = TreeIndex {
             version: INDEX_VERSION,
             name: "root".to_string(),
             max_depth: Some(3),
@@ -485,7 +485,7 @@ mod tests {
                 dir("docs", vec![file("draft.md", 512, "2026-11-21")]),
             ],
         };
-        let target = DeclutterIndex {
+        let target = TreeIndex {
             version: INDEX_VERSION,
             name: "root".to_string(),
             max_depth: Some(3),
@@ -504,13 +504,13 @@ mod tests {
 
     #[test]
     fn counts_added_and_deleted_empty_directories() {
-        let base = DeclutterIndex {
+        let base = TreeIndex {
             version: INDEX_VERSION,
             name: "root".to_string(),
             max_depth: Some(3),
             entries: vec![dir("old-empty", vec![])],
         };
-        let target = DeclutterIndex {
+        let target = TreeIndex {
             version: INDEX_VERSION,
             name: "root".to_string(),
             max_depth: Some(3),

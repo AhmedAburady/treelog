@@ -1,8 +1,9 @@
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 use serde::Serialize;
-use treelog::{DEFAULT_OUTPUT_NAME, DeclutterIndex};
+use treelog::{DEFAULT_OUTPUT_NAME, IGNORE_FILENAME, TreeIndex};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CommitInfo {
@@ -22,7 +23,76 @@ pub fn is_git_repo(folder_path: &Path) -> bool {
         .is_ok_and(|o| o.status.success())
 }
 
-/// Lists commits touching `declutter.json`, newest first.
+/// Initializes a git repo in `folder_path` and writes a `.gitignore` tracking only
+/// `.treelog.json` and `.treelogignore` if `.gitignore` does not already exist.
+pub fn init_repo(folder_path: &Path) -> Result<(), String> {
+    if !is_git_repo(folder_path) {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(folder_path)
+            .args(["init", "-b", "main"])
+            .output()
+            .map_err(|err| format!("failed to run git init: {err}"))?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            return Err(format!("git init failed: {}", stderr.trim()));
+        }
+    }
+
+    let gitignore = folder_path.join(".gitignore");
+    if !gitignore.exists() {
+        let content = format!("*\n!{DEFAULT_OUTPUT_NAME}\n!{IGNORE_FILENAME}\n");
+        fs::write(&gitignore, content)
+            .map_err(|err| format!("failed to write {}: {err}", gitignore.display()))?;
+    }
+
+    Ok(())
+}
+
+/// Stages `.treelog.json` (and `.treelogignore` if present) and commits if changed.
+pub fn commit_index(folder_path: &Path, message: &str) -> Result<bool, String> {
+    let mut add_args = vec!["add", "-f", DEFAULT_OUTPUT_NAME];
+    if folder_path.join(IGNORE_FILENAME).exists() {
+        add_args.push(IGNORE_FILENAME);
+    }
+
+    let add_out = Command::new("git")
+        .arg("-C")
+        .arg(folder_path)
+        .args(&add_args)
+        .output()
+        .map_err(|err| format!("failed to run git add: {err}"))?;
+    if !add_out.status.success() {
+        let stderr = String::from_utf8_lossy(&add_out.stderr);
+        return Err(format!("git add failed: {}", stderr.trim()));
+    }
+
+    let diff_status = Command::new("git")
+        .arg("-C")
+        .arg(folder_path)
+        .args(["diff", "--cached", "--quiet"])
+        .status()
+        .map_err(|err| format!("failed to check staged changes: {err}"))?;
+
+    if diff_status.success() {
+        return Ok(false);
+    }
+
+    let commit_out = Command::new("git")
+        .arg("-C")
+        .arg(folder_path)
+        .args(["commit", "-m", message])
+        .output()
+        .map_err(|err| format!("failed to run git commit: {err}"))?;
+    if !commit_out.status.success() {
+        let stderr = String::from_utf8_lossy(&commit_out.stderr);
+        return Err(format!("git commit failed: {}", stderr.trim()));
+    }
+
+    Ok(true)
+}
+
+/// Lists commits touching `.treelog.json`, newest first.
 pub fn list_commits(folder_path: &Path) -> Vec<CommitInfo> {
     let output = match Command::new("git")
         .arg("-C")
@@ -59,9 +129,22 @@ pub fn list_commits(folder_path: &Path) -> Vec<CommitInfo> {
         .collect()
 }
 
-/// Loads `declutter.json` at a specific git revision.
-pub fn load_index_at_commit(folder_path: &Path, rev: &str) -> Result<DeclutterIndex, String> {
-    // Reject revs starting with '-' so git cannot interpret them as flags.
+/// Returns `true` if `.treelog.json` exists at `rev`.
+pub fn has_index_at_commit(folder_path: &Path, rev: &str) -> bool {
+    if rev.starts_with('-') || rev.is_empty() {
+        return false;
+    }
+    let spec = format!("{rev}:{DEFAULT_OUTPUT_NAME}");
+    Command::new("git")
+        .arg("-C")
+        .arg(folder_path)
+        .args(["cat-file", "-e", &spec])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Loads `.treelog.json` at a specific git revision.
+pub fn load_index_at_commit(folder_path: &Path, rev: &str) -> Result<TreeIndex, String> {
     if rev.starts_with('-') || rev.is_empty() {
         return Err(format!("invalid git revision: {rev}"));
     }

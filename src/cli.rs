@@ -24,4 +24,12 @@ pub struct Cli {
     /// Include hidden files and directories (names starting with '.')
     #[arg(long)]
     pub include_hidden: bool,
+
+    /// Commit .treelog.json to git if it changed (useful for automation hooks)
+    #[arg(long, conflicts_with = "stdout")]
+    pub commit: bool,
+
+    /// Custom commit message when using --commit
+    #[arg(short, long, requires = "commit")]
+    pub message: Option<String>,
 }

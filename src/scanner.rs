@@ -7,7 +7,7 @@ use ignore::WalkBuilder;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use crate::model::{DeclutterIndex, INDEX_VERSION, Node, compare_nodes};
+use crate::model::{INDEX_VERSION, Node, TreeIndex, compare_nodes};
 
 pub const DEFAULT_OUTPUT_NAME: &str = ".treelog.json";
 pub const IGNORE_FILENAME: &str = ".treelogignore";
@@ -52,7 +52,7 @@ pub fn resolve_output_path(output: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// Scans `root` using metadata-only, single-threaded traversal and returns a deterministic index.
-pub fn scan(root: &Path, opts: &ScanOptions) -> Result<DeclutterIndex> {
+pub fn scan(root: &Path, opts: &ScanOptions) -> Result<TreeIndex> {
     let mut builder = WalkBuilder::new(root);
     builder
         .standard_filters(false)
@@ -121,7 +121,7 @@ pub fn scan(root: &Path, opts: &ScanOptions) -> Result<DeclutterIndex> {
 
     let entries = assemble_children(root, &mut by_parent, opts.max_depth);
 
-    Ok(DeclutterIndex {
+    Ok(TreeIndex {
         version: INDEX_VERSION,
         name,
         max_depth: opts.max_depth,
@@ -132,7 +132,11 @@ pub fn scan(root: &Path, opts: &ScanOptions) -> Result<DeclutterIndex> {
 fn format_date(time: Option<SystemTime>, tz: &TimeZone) -> Option<String> {
     let sys_time = time?;
     let ts = Timestamp::try_from(sys_time).ok()?;
-    Some(ts.to_zoned(tz.clone()).strftime("%Y-%m-%d").to_string())
+    Some(
+        ts.to_zoned_datetime(tz.clone())
+            .strftime("%Y-%m-%d")
+            .to_string(),
+    )
 }
 
 fn is_always_excluded(path: &Path, name: &str, output_path: Option<&Path>) -> bool {

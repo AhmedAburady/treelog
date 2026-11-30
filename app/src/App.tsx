@@ -1,44 +1,19 @@
-import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { FolderOpen, X } from "lucide-react";
+import { InitFolderCard } from "@/components/init-folder-card";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { Sidebar } from "@/components/sidebar";
-import { type DiffMode, TopToolbar } from "@/components/top-toolbar";
+import { AppSidebar } from "@/components/sidebar";
+import { TopToolbar } from "@/components/top-toolbar";
 import { TreeView } from "@/components/tree-view";
 import { Button } from "@/components/ui/button";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useTreelogFolder } from "@/hooks/use-treelog-folder";
 import { useWindowZoom } from "@/hooks/use-window-zoom";
-import {
-  collectDirPaths,
-  countTotals,
-  filterTree,
-  formatSize,
-} from "@/lib/format";
-import type { DiffResult, FolderState } from "@/types";
+import { countTotals, filterTree, formatSize } from "@/lib/format";
+import { type DiffCounts, hasAnyChanges } from "@/types";
 
-const FOLDERS_STORAGE_KEY = "treelog.folders";
-
-function loadSavedFolders(): string[] {
-  try {
-    const raw = localStorage.getItem(FOLDERS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((v): v is string => typeof v === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function persistFolders(list: string[]) {
-  try {
-    localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // ignore storage errors
-  }
-}
+const EMPTY_COUNTS: DiffCounts = { added: 0, deleted: 0, modified: 0, moved: 0 };
 
 function EmptyState({ onOpenFolder }: { onOpenFolder: () => void }) {
   return (
@@ -49,8 +24,8 @@ function EmptyState({ onOpenFolder }: { onOpenFolder: () => void }) {
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">No folder opened</p>
         <p className="max-w-xs text-xs text-muted-foreground">
-          Choose any folder with a <code className="text-foreground/80">.treelog.json</code>{" "}
-          index to browse its tree and inspect git diffs.
+          Open any folder to browse its tree, initialize{" "}
+          <code className="text-foreground/80">.treelog.json</code>, and inspect git diffs.
         </p>
       </div>
       <Button
@@ -69,125 +44,12 @@ function EmptyState({ onOpenFolder }: { onOpenFolder: () => void }) {
 export default function App() {
   useWindowZoom();
 
-  const [folderState, setFolderState] = useState<FolderState | null>(null);
-  const [diff, setDiff] = useState<DiffResult | null>(null);
-  const [folders, setFolders] = useState<string[]>(loadSavedFolders);
-  const [selectedRev, setSelectedRev] = useState<string | null>(null);
-  const [diffMode, setDiffMode] = useState<DiffMode>("commit");
+  const treelog = useTreelogFolder();
   const [search, setSearch] = useState("");
   const [maxDepth, setMaxDepth] = useState<string>("0");
-  const [changesOnly, setChangesOnly] = useState(false);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const [error, setError] = useState<string | null>(null);
-  const [isScanning, setIsScanning] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
-
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const deferredSearch = useDeferredValue(search);
-
-  async function openFolderPath(path: string) {
-    setError(null);
-    try {
-      const state = await invoke<FolderState>("open_folder", { folderPath: path });
-      setFolderState(state);
-      setDiff(state.diff);
-      setSelectedRev(null);
-      setChangesOnly(false);
-      if (!folders.includes(state.folder_path)) {
-        const next = [...folders, state.folder_path];
-        setFolders(next);
-        persistFolders(next);
-      }
-      setExpanded(new Set(collectDirPaths(state.diff.entries, 1)));
-    } catch (err) {
-      setError(typeof err === "string" ? err : String(err));
-    }
-  }
-
-  function handleRemoveFolder(path: string) {
-    const next = folders.filter((p) => p !== path);
-    setFolders(next);
-    persistFolders(next);
-
-    if (folderState?.folder_path === path) {
-      if (next.length > 0) {
-        void openFolderPath(next[0]);
-      } else {
-        setFolderState(null);
-        setDiff(null);
-        setSelectedRev(null);
-      }
-    }
-  }
-
-  async function handleOpenFolderDialog() {
-    const selected = await open({ directory: true, multiple: false });
-    if (typeof selected === "string") {
-      await openFolderPath(selected);
-    }
-  }
-
-  async function handleRescan() {
-    if (!folderState) return;
-    setError(null);
-    setIsScanning(true);
-    try {
-      const depthNum = Number(maxDepth);
-      const state = await invoke<FolderState>("rescan_folder", {
-        folderPath: folderState.folder_path,
-        maxDepth: Number.isNaN(depthNum) || depthNum === 0 ? 3 : depthNum,
-      });
-      setFolderState(state);
-      setDiff(state.diff);
-      setSelectedRev(null);
-      setChangesOnly(false);
-    } catch (err) {
-      setError(typeof err === "string" ? err : String(err));
-    } finally {
-      setIsScanning(false);
-    }
-  }
-
-  async function loadDiff(rev: string | null, mode: DiffMode) {
-    if (!folderState) return;
-    setError(null);
-    try {
-      const result = await invoke<DiffResult>("diff_folder", {
-        folderPath: folderState.folder_path,
-        rev,
-        mode: rev ? mode : "view",
-      });
-      startTransition(() => {
-        setDiff(result);
-        if (rev) {
-          setExpanded(new Set(collectDirPaths(result.entries, 0)));
-        }
-      });
-    } catch (err) {
-      setError(typeof err === "string" ? err : String(err));
-    }
-  }
-
-  async function handleSelectRev(rev: string | null) {
-    setSelectedRev(rev);
-    if (!rev) setChangesOnly(false);
-    await loadDiff(rev, diffMode);
-  }
-
-  async function handleChangeDiffMode(nextMode: DiffMode) {
-    setDiffMode(nextMode);
-    if (selectedRev) await loadDiff(selectedRev, nextMode);
-  }
-
-  useEffect(() => {
-    const first = folders[0];
-    if (first && !folderState) {
-      void openFolderPath(first);
-    }
-    // Load the first saved folder once on startup
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     const onContextMenu = (e: MouseEvent) => {
@@ -199,6 +61,10 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
         setSettingsOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
       }
     };
     window.addEventListener("contextmenu", onContextMenu);
@@ -209,122 +75,91 @@ export default function App() {
     };
   }, []);
 
-  function fullItemPath(relPath: string): string | null {
-    if (!folderState) return null;
-    return `${folderState.folder_path.replace(/\/+$/, "")}/${relPath}`;
-  }
-
-  async function handleOpenNode(relPath: string) {
-    const full = fullItemPath(relPath);
-    if (!full) return;
-    setError(null);
-    try {
-      await invoke("open_item", { path: full });
-    } catch (err) {
-      setError(typeof err === "string" ? err : String(err));
-    }
-  }
-
-  async function handleRevealNode(relPath: string) {
-    const full = fullItemPath(relPath);
-    if (!full) return;
-    setError(null);
-    try {
-      await invoke("reveal_item", { path: full });
-    } catch (err) {
-      setError(typeof err === "string" ? err : String(err));
-    }
-  }
-
-  async function handleCopyPath(relPath: string, relative: boolean) {
-    const text = relative ? relPath : fullItemPath(relPath);
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedNotice(relative ? "Copied relative path" : "Copied path");
-      window.setTimeout(() => setCopiedNotice(null), 1600);
-    } catch (err) {
-      setError(`failed to copy path: ${String(err)}`);
-    }
-  }
-
   const numericDepth = Number(maxDepth) || 0;
-  const isDiffActive = selectedRev !== null;
+  const isCommitSelected = treelog.selectedRev !== null;
+  const hasActiveDiff =
+    isCommitSelected || (treelog.diff !== null && hasAnyChanges(treelog.diff.counts));
 
   const visibleNodes = useMemo(() => {
-    if (!diff) return [];
-    return filterTree(diff.entries, deferredSearch, changesOnly && isDiffActive, numericDepth);
-  }, [diff, deferredSearch, changesOnly, isDiffActive, numericDepth]);
+    if (!treelog.diff) return [];
+    return filterTree(
+      treelog.diff.entries,
+      deferredSearch,
+      treelog.changesOnly && hasActiveDiff,
+      numericDepth,
+    );
+  }, [treelog.diff, deferredSearch, treelog.changesOnly, hasActiveDiff, numericDepth]);
 
-  const totals = useMemo(() => (diff ? countTotals(diff.entries) : null), [diff]);
+  const totals = useMemo(
+    () => (treelog.diff ? countTotals(treelog.diff.entries) : null),
+    [treelog.diff],
+  );
 
-  function handleToggleDir(path: string) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  }
-
-  const statusLeft = copiedNotice
-    ? copiedNotice
+  const statusLeft = treelog.copiedNotice
+    ? treelog.copiedNotice
     : totals
       ? `${totals.files} files · ${totals.dirs} folders · ${formatSize(totals.bytes)}`
       : "";
 
-  const statusRight = isDiffActive
-    ? diffMode === "commit"
-      ? `Commit ${selectedRev.slice(0, 7)} (parent → commit)`
-      : `Since ${selectedRev.slice(0, 7)} → current`
-    : diff?.max_depth
-      ? `Indexed max depth ${diff.max_depth}`
-      : "Unlimited depth";
+  const statusRight = treelog.selectedRev
+    ? treelog.diffMode === "commit"
+      ? `Commit ${treelog.selectedRev.slice(0, 7)} (parent → commit)`
+      : `Since ${treelog.selectedRev.slice(0, 7)} → live`
+    : hasActiveDiff
+      ? "Uncommitted changes vs HEAD"
+      : treelog.diff?.max_depth
+        ? `Indexed max depth ${treelog.diff.max_depth}`
+        : "Unlimited depth";
 
   return (
     <TooltipProvider delay={250}>
-      <div className="flex h-full w-full overflow-hidden bg-background text-foreground">
-        <Sidebar
-          folderPath={folderState?.folder_path ?? null}
-          folders={folders}
-          commits={folderState?.commits ?? []}
-          isGitRepo={folderState?.is_git_repo ?? false}
-          selectedRev={selectedRev}
-          isScanning={isScanning}
-          onOpenFolderDialog={handleOpenFolderDialog}
-          onSelectFolder={openFolderPath}
-          onRemoveFolder={handleRemoveFolder}
-          onRescan={handleRescan}
-          onSelectRev={handleSelectRev}
+      <SidebarProvider className="h-svh overflow-hidden">
+        <AppSidebar
+          folderPath={treelog.folderState?.folder_path ?? null}
+          initialized={treelog.folderState?.initialized ?? false}
+          folders={treelog.folders}
+          commits={treelog.folderState?.commits ?? []}
+          isGitRepo={treelog.folderState?.is_git_repo ?? false}
+          uncommittedCounts={treelog.folderState?.uncommitted_counts ?? EMPTY_COUNTS}
+          selectedRev={treelog.selectedRev}
+          isScanning={treelog.isScanning}
+          isCommitting={treelog.isCommitting}
+          onOpenFolderDialog={() => void treelog.openFolderDialog()}
+          onSelectFolder={(p) => void treelog.openFolderPath(p)}
+          onRemoveFolder={treelog.removeFolder}
+          onRescan={() => void treelog.refreshLive()}
+          onCommitSnapshot={(msg) => void treelog.commitSnapshot(msg)}
+          onSelectRev={(rev) => void treelog.selectRev(rev)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <main className="flex min-w-0 flex-1 flex-col bg-background">
+        <SidebarInset className="min-w-0 overflow-hidden">
           <TopToolbar
+            title={treelog.folderState?.folder_name ?? null}
             search={search}
+            searchInputRef={searchInputRef}
             onSearchChange={setSearch}
-            isDiffActive={isDiffActive}
-            diffCounts={diff?.counts ?? null}
-            diffMode={diffMode}
-            onDiffModeChange={(mode) => void handleChangeDiffMode(mode)}
-            changesOnly={changesOnly}
-            onChangesOnlyChange={setChangesOnly}
+            showCommitMode={isCommitSelected}
+            showDiffControls={hasActiveDiff}
+            diffCounts={treelog.diff?.counts ?? null}
+            diffMode={treelog.diffMode}
+            onDiffModeChange={(mode) => void treelog.changeDiffMode(mode)}
+            changesOnly={treelog.changesOnly}
+            onChangesOnlyChange={treelog.setChangesOnly}
             maxDepth={maxDepth}
             onMaxDepthChange={setMaxDepth}
-            hasTree={diff !== null}
-            onExpandAll={() => {
-              if (diff) setExpanded(new Set(collectDirPaths(diff.entries, numericDepth)));
-            }}
-            onCollapseAll={() => setExpanded(new Set())}
+            hasTree={treelog.diff !== null}
+            onExpandAll={() => treelog.expandAll(numericDepth)}
+            onCollapseAll={treelog.collapseAll}
           />
 
-          {error && (
+          {treelog.error && (
             <div className="flex items-center justify-between border-b border-destructive/20 bg-destructive/10 px-4 py-2 text-xs text-destructive">
-              <span className="truncate">{error}</span>
+              <span className="truncate">{treelog.error}</span>
               <button
                 type="button"
                 aria-label="Dismiss error"
-                onClick={() => setError(null)}
+                onClick={treelog.clearError}
                 className="ml-2"
               >
                 <X className="size-3.5" />
@@ -332,16 +167,26 @@ export default function App() {
             </div>
           )}
 
-          {diff ? (
+          {treelog.folderState && !treelog.folderState.initialized ? (
+            <InitFolderCard
+              folderName={treelog.folderState.folder_name}
+              folderPath={treelog.folderState.folder_path}
+              isGitRepo={treelog.folderState.is_git_repo}
+              isInitializing={treelog.isInitializing}
+              onInitialize={(depth, initGit) => void treelog.initFolder(depth, initGit)}
+            />
+          ) : treelog.diff ? (
             <>
               <TreeView
                 nodes={visibleNodes}
-                expanded={expanded}
-                forceExpand={deferredSearch.trim().length > 0 || (isDiffActive && changesOnly)}
-                onToggleDir={handleToggleDir}
-                onOpenNode={handleOpenNode}
-                onRevealNode={handleRevealNode}
-                onCopyPath={handleCopyPath}
+                expanded={treelog.expanded}
+                forceExpand={
+                  deferredSearch.trim().length > 0 || (hasActiveDiff && treelog.changesOnly)
+                }
+                onToggleDir={treelog.toggleDir}
+                onOpenNode={(p) => void treelog.openNode(p)}
+                onRevealNode={(p) => void treelog.revealNode(p)}
+                onCopyPath={(p, rel) => void treelog.copyPath(p, rel)}
               />
               <div className="flex h-8 shrink-0 items-center justify-between border-t border-border px-3 text-xs text-muted-foreground tabular-nums">
                 <span>{statusLeft}</span>
@@ -349,12 +194,12 @@ export default function App() {
               </div>
             </>
           ) : (
-            <EmptyState onOpenFolder={handleOpenFolderDialog} />
+            <EmptyState onOpenFolder={() => void treelog.openFolderDialog()} />
           )}
-        </main>
+        </SidebarInset>
 
         <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      </div>
+      </SidebarProvider>
     </TooltipProvider>
   );
 }

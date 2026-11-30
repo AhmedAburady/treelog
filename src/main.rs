@@ -1,12 +1,14 @@
 mod cli;
 
 use std::fs;
+use std::path::Path;
+use std::process::Command;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Parser;
 use jiff::tz::TimeZone;
 
-use treelog::{DEFAULT_OUTPUT_NAME, ScanOptions, resolve_output_path, scan};
+use treelog::{DEFAULT_OUTPUT_NAME, IGNORE_FILENAME, ScanOptions, resolve_output_path, scan};
 
 fn main() -> Result<()> {
     let cli = cli::Cli::parse();
@@ -40,8 +42,52 @@ fn main() -> Result<()> {
         Some(out_path) => {
             fs::write(&out_path, json)
                 .with_context(|| format!("failed to write output to {}", out_path.display()))?;
+            if cli.commit {
+                commit_snapshot(&root, cli.message.as_deref())?;
+            }
         }
         None => print!("{json}"),
+    }
+
+    Ok(())
+}
+
+fn commit_snapshot(root: &Path, custom_message: Option<&str>) -> Result<()> {
+    let mut add_args = vec!["add", "-f", DEFAULT_OUTPUT_NAME];
+    if root.join(IGNORE_FILENAME).exists() {
+        add_args.push(IGNORE_FILENAME);
+    }
+
+    let add_status = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(&add_args)
+        .status()
+        .context("failed to run git add")?;
+    if !add_status.success() {
+        bail!("git add failed (is {} a git repository?)", root.display());
+    }
+
+    let diff_status = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["diff", "--cached", "--quiet"])
+        .status()
+        .context("failed to check staged changes")?;
+
+    if diff_status.success() {
+        return Ok(());
+    }
+
+    let msg = custom_message.unwrap_or("treelog: update snapshot");
+    let commit_status = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["commit", "-m", msg])
+        .status()
+        .context("failed to run git commit")?;
+    if !commit_status.success() {
+        bail!("git commit failed");
     }
 
     Ok(())

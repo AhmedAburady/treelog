@@ -1,5 +1,10 @@
 import type { DiffNode } from "@/types";
 
+export const MOD_KEY =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent)
+    ? "⌘"
+    : "Ctrl";
+
 export function formatSize(bytes: number): string {
   const kb = 1024;
   const mb = kb * 1024;
@@ -56,7 +61,8 @@ export function filterTree(
         node.status !== "unchanged" ||
         node.counts.added > 0 ||
         node.counts.deleted > 0 ||
-        node.counts.modified > 0;
+        node.counts.modified > 0 ||
+        node.counts.moved > 0;
 
       if (changesOnly && !selfHasChange && filteredChildren.length === 0) {
         continue;

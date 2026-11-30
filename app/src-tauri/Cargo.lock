@@ -4427,7 +4427,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ignore",
- "jiff 0.2.46",
+ "jiff 1.0.3",
  "serde",
  "serde_json",
 ]

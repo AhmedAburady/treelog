@@ -387,11 +387,21 @@ fn recompute_counts(nodes: &mut [DiffNode]) -> DiffCounts {
     for node in nodes.iter_mut() {
         match node {
             DiffNode::Dir {
-                counts, children, ..
+                status,
+                counts,
+                children,
+                ..
             } => {
                 let sub = recompute_counts(children);
                 *counts = sub;
                 total.add_assign(sub);
+                if children.is_empty() {
+                    match status {
+                        DiffStatus::Added => total.added += 1,
+                        DiffStatus::Deleted => total.deleted += 1,
+                        _ => {}
+                    }
+                }
             }
             DiffNode::File { status, .. } => match status {
                 DiffStatus::Added => total.added += 1,
@@ -490,5 +500,26 @@ mod tests {
         assert_eq!(diff.counts.moved, 2);
         assert_eq!(diff.counts.added, 0);
         assert_eq!(diff.counts.deleted, 0);
+    }
+
+    #[test]
+    fn counts_added_and_deleted_empty_directories() {
+        let base = DeclutterIndex {
+            version: INDEX_VERSION,
+            name: "root".to_string(),
+            max_depth: Some(3),
+            entries: vec![dir("old-empty", vec![])],
+        };
+        let target = DeclutterIndex {
+            version: INDEX_VERSION,
+            name: "root".to_string(),
+            max_depth: Some(3),
+            entries: vec![dir("test1", vec![]), dir("test2", vec![])],
+        };
+
+        let diff = diff_indices(Some(&base), &target);
+        assert_eq!(diff.counts.added, 2);
+        assert_eq!(diff.counts.deleted, 1);
+        assert!(diff.counts.has_changes());
     }
 }

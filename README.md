@@ -78,10 +78,10 @@ Treelog updates itself: when a new version is out, it tells you at the bottom of
 
 ## Desktop App (`Treelog`)
 
-- **One-click folder setup:** Open any folder without `.treelog.json` to initialize it (with optional `git init` and `.gitignore` setup).
+- **One-click folder setup:** Open any folder without `.treelog.json` to initialize it (with optional `git init` and `.gitignore` setup). In an existing repo, Treelog keeps your `.gitignore` and only adds exceptions if it hides Treelog's files.
 - **Live uncommitted diff:** Automatically checks for changes on open and window focus, with an inline snapshot commit box (`⌘↵` / `Ctrl+↵`).
 - **Commit & range diffs:** Click any commit in History to inspect **This commit** (`parent → commit`) or **Since → now** (`commit → live`), with **Added**, **Modified**, **Moved/Renamed**, and **Deleted** indicators.
-- **Fast navigation:** Instant search (`⌘/`), depth filter, collapsible inset sidebar (`⌘B`), right-click menu (**Open**, **Reveal in Finder**, **Copy Path**), System/Light/Dark theme (`⌘,`), and crisp scaling (`⌘=` / `⌘-` / `⌘0`).
+- **Fast navigation:** Smooth even in huge folders (only visible rows are rendered), remembers which folders you expanded, instant search (`⌘/`), depth filter, collapsible inset sidebar (`⌘B`), right-click menu (**Open**, **Reveal in Finder**, **Copy Path**), System/Light/Dark theme (`⌘,`), and crisp scaling (`⌘=` / `⌘-` / `⌘0`).
 
 ---
 

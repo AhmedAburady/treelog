@@ -16,8 +16,8 @@
 - `src/main.rs` — thin `tl` binary entrypoint.
 - `app/` — Tauri v2 (`2.12.x`) + React (`19.3`) + TypeScript + Vite (`8`) + Bun + shadcn Base UI desktop viewer (`Treelog`):
   - `app/src-tauri/` — Rust backend depending on the root `treelog` crate (`git.rs` for git history/init/commit, `lib.rs` for async Tauri commands).
-  - `app/src/hooks/` — `use-treelog-folder.ts` (folder/diff IPC, focus cooldown, stale-response guard) and `use-window-zoom.ts` (`rem`-based crisp zoom).
-  - `app/src/components/` — `sidebar.tsx` (shadcn inset `Sidebar`), `top-toolbar.tsx`, `tree-view.tsx`, `init-folder-card.tsx`, `settings-dialog.tsx`, `theme-provider.tsx`.
+  - `app/src/hooks/` — `use-treelog-folder.ts` (folder/diff IPC, focus cooldown, stale-response guard, per-folder expanded folders in `localStorage`) and `use-window-zoom.ts` (`rem`-based crisp zoom).
+  - `app/src/components/` — `sidebar.tsx` (shadcn inset `Sidebar`), `top-toolbar.tsx`, `tree-view.tsx` (virtualized with `@tanstack/react-virtual`: the tree is flattened into fixed-height rows and only visible rows are in the DOM; keep it that way for large folders), `init-folder-card.tsx`, `settings-dialog.tsx`, `theme-provider.tsx`.
 - `app/src-tauri/icons/Treelog.icon` — Icon Composer source of the app icon (light, dark, clear, tinted; Liquid Glass). It is listed in `bundle.icon`, so tauri-bundler (>= 2.10.6) compiles it into `Assets.car` and sets `CFBundleIconName` for macOS 26+. `just app-icon` regenerates the legacy `icon.icns`/`.ico`/PNGs (pre-26 fallback) from its light rendition. Edit it in Xcode's Icon Composer (`just app-icon-edit`), not by hand.
 - `app/src-tauri/icons/dmg-background{,@2x}.png` — DMG window art (660 x 400, app at 180,200, Applications at 480,200), exported from the Paper "Brand" page; `just app-icon` merges them into `dmg-background.tiff`. Release DMGs are built by `dmgbuild` from `scripts/dmg-settings.py` (no Finder/AppleScript, which hangs on CI runners); `bundle.macOS.dmg` only applies to local `just app-build`.
 - `docs/brand/` — brand assets (social card, light/dark icon renders). Brand: Deep Charcoal `#18181C`, Electric Violet `#7238FA`, Acid Lime `#B8F500`; Bricolage Grotesque (wordmark/display), Geist (UI), Geist Mono (labels). Tagline: "Track the untrackable."
@@ -29,6 +29,7 @@
 
 - **Single hidden file (`.treelog.json`):** Each tracked folder holds one deterministic, pretty-printed `.treelog.json` with no volatile `generated_at` timestamp, so unchanged folders produce zero git diff.
 - **Ignore rules (`.treelogignore`):** Standard `.gitignore`-style patterns in `.treelogignore` control what is hidden (`secret/`) or kept opaque (`node_modules/*`, `*.app/*`). `.gitignore` is intentionally not applied so a folder can gitignore its contents while tracking only `.treelog.json` and `.treelogignore`.
+- **Git integration (`app/src-tauri/src/git.rs`):** A new repo gets a `.gitignore` tracking only Treelog's files; an existing repo keeps its own, and when its rules hide `.treelog.json` or `.treelogignore`, Treelog appends `!` exceptions (at init, in the initial commit, or via the app's Fix banner). Snapshots force-add Treelog's files and commit only those paths (`git commit --only`), never other staged changes.
 - **Cloud-drive safe:** Single-threaded traversal (`ignore::WalkBuilder`), `follow_links(false)`, metadata-only (`std::fs::Metadata`)—never reads file contents.
 - **Defaults:** `--max-depth 3` (`0` = unlimited), writes `<PATH>/.treelog.json` (`--stdout` prints to terminal), always excludes `.git`, `.treelog.json`, and `.treelogignore`, and skips dotfiles unless `--include-hidden` is set.
 

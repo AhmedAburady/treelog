@@ -11,9 +11,9 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -248,22 +248,32 @@ export function Sidebar({
                         <span className="text-change-deleted">-{uncommittedCounts.deleted}</span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <Input
+                    <div className="space-y-1.5">
+                      <Textarea
+                        rows={2}
                         value={commitMsg}
                         onChange={(e) => setCommitMsg(e.target.value)}
-                        placeholder={isGitRepo ? "Snapshot message…" : "Update .treelog.json"}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                            e.preventDefault();
+                            onCommitSnapshot(commitMsg);
+                            setCommitMsg("");
+                          }
+                        }}
+                        placeholder={
+                          isGitRepo ? "Snapshot message… (⌘↵ to commit)" : "Update .treelog.json"
+                        }
                         aria-label="Snapshot commit message"
-                        className="h-7 border-transparent bg-background/70 px-2 text-xs"
+                        className="min-h-14 resize-none border-transparent bg-background/70 px-2 py-1.5 text-xs leading-snug"
                       />
                       <Button
                         type="submit"
                         size="sm"
                         disabled={isCommitting}
-                        className="h-7 shrink-0 gap-1 px-2 text-xs"
+                        className="h-7 w-full gap-1.5 text-xs"
                       >
                         <Check className="size-3.5" />
-                        {isGitRepo ? "Commit" : "Save"}
+                        {isGitRepo ? "Commit snapshot" : "Save .treelog.json"}
                       </Button>
                     </div>
                   </form>

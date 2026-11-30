@@ -47,7 +47,7 @@ gh secret set HOMEBREW_TAP_TOKEN -R "$R"
 2. Go to **Actions → Release → Run workflow** on `main`.
 3. The workflow runs four jobs (`updater-manifest` writes `latest.json` last):
    - **`prepare`** — verifies all three versions match and creates a **draft** release `vX.Y.Z`.
-   - **`macos`** — builds from scratch (`cache: false`), signs & notarizes `Treelog.app`, notarizes & staples the styled `.dmg`, signs `tl`, runs Gatekeeper verification (`codesign`, `stapler validate`, `spctl`), and uploads `Treelog_<ver>_aarch64.dmg`, `Treelog.dmg`, and `tl-macos-aarch64.tar.gz`.
+   - **`macos`** — builds from scratch (`cache: false`), signs & notarizes `Treelog.app`, builds the styled `.dmg` with `dmgbuild` (`scripts/dmg-settings.py`, no Finder automation), signs, notarizes & staples it, signs `tl`, runs Gatekeeper verification (`codesign`, `stapler validate`, `spctl`), and uploads `Treelog_<ver>_aarch64.dmg`, `Treelog.dmg`, and `tl-macos-aarch64.tar.gz`.
    - **`linux`** — builds from scratch, packages `Treelog_<ver>_amd64.AppImage`, `Treelog.AppImage`, and `tl-linux-x86_64.tar.gz`, and uploads them to the same draft release.
 4. Download the `.dmg` / `.AppImage` from the draft release on GitHub, verify it opens cleanly without Gatekeeper warnings, then click **Publish release**.
 5. The release also attaches `Treelog.app.tar.gz` and the AppImage with their `.sig` files, and a final job writes `latest.json`. Once you publish, installed copies find it at `releases/latest/download/latest.json` on their next launch and show a "New version available" toast; **Update** downloads, verifies the signature and restarts Treelog.

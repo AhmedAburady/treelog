@@ -76,7 +76,7 @@ jobs:
       # No caches in release builds: signed artifacts are always built from scratch.
       - uses: jdx/mise-action@fc42bcc7ddbf51124c30f95a877a0c5168a3bfde # v5.2.1
         with:
-          install_args: rust bun just
+          install_args: rust bun just uv
           cache: false
 
       - name: Install frontend dependencies
@@ -122,30 +122,31 @@ jobs:
           chmod 600 "$key"
           echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
 
-      # On hosted macOS runners `hdiutil` sometimes registers the DMG's temporary image late, and
-      # Tauri's bundle_dmg.sh then fails with "Searching for mounted interstitial disk image".
-      # It is a runner race (tauri-apps/tauri-action#1003), so on failure: detach the leftover
-      # temporary images and re-run only the bundling (no recompile), with the script's output.
-      - name: Build, sign, and notarize Treelog.app + DMG
+      # Tauri builds, signs, notarizes and staples only the .app (plus the signed update,
+      # Treelog.app.tar.gz). The DMG is made in the next step with dmgbuild: Tauri's
+      # bundle_dmg.sh styles the window by driving the Finder with AppleScript, which hangs or
+      # fails on hosted macOS runners (tauri-apps/tauri-action#1003).
+      - name: Build, sign, and notarize Treelog.app
+        timeout-minutes: 25
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
           # Signs the in-app update (Treelog.app.tar.gz) with the updater key (docs/releasing.md).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: just app-build --bundles app --config src-tauri/tauri.release.conf.json
+
+      # dmgbuild writes the window layout (background, size, icon places; scripts/dmg-settings.py)
+      # straight into the image, without the Finder. Then the DMG gets the Developer ID signature.
+      - name: Build and sign the DMG
+        timeout-minutes: 10
         run: |
-          just app-build --config src-tauri/tauri.release.conf.json && exit 0
-          for attempt in 1 2 3; do
-            echo "::warning::DMG bundling failed; detaching leftover images and retrying ($attempt/3)"
-            hdiutil info | awk '/^image-path/ { tmp = ($0 ~ /bundle\/macos\/rw\./) }
-                                tmp && /^\/dev\/disk[0-9]+[[:space:]]/ { print $1 }' |
-              while read -r dev; do hdiutil detach -force "$dev" || true; done
-            rm -f app/src-tauri/target/release/bundle/macos/rw.*.dmg
-            sleep $((attempt * 10))
-            (cd app && bun run tauri bundle --bundles app,dmg --config src-tauri/tauri.release.conf.json --verbose) && exit 0
-          done
-          exit 1
+          version=$(jq -r .version app/src-tauri/tauri.conf.json)
+          mkdir -p app/src-tauri/target/release/bundle/dmg
+          dmg="app/src-tauri/target/release/bundle/dmg/Treelog_${version}_aarch64.dmg"
+          uvx --from dmgbuild==2.0.0 dmgbuild -s scripts/dmg-settings.py -D app="$APP" "Treelog" "$dmg"
+          codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+          codesign --verify --verbose=2 "$dmg"
 
       - name: Notarize and staple the DMG
         env:

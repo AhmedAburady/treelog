@@ -5,3 +5,5 @@ rust = { version = "1.100.1", components = ["clippy", "rustfmt", "rust-src"] }
 bun = "1.4.5"
 # The command runner for every recipe (justfile)
 just = "1.59.0"
+# Runs dmgbuild (pinned in the release workflow) to make the macOS DMG without the Finder
+uv = "0.13.10"

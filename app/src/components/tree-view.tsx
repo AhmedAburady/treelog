@@ -1,0 +1,240 @@
+import { ChevronRight, FileText, Folder, FolderOpen } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatSize } from "@/lib/format";
+import type { DiffNode, DiffStatus } from "@/types";
+
+interface TreeViewProps {
+  nodes: DiffNode[];
+  expanded: Set<string>;
+  forceExpand: boolean;
+  onToggleDir: (path: string) => void;
+}
+
+function statusRowClass(status: DiffStatus): string {
+  switch (status) {
+    case "added":
+      return "bg-change-added/6 hover:bg-change-added/12";
+    case "deleted":
+      return "bg-change-deleted/6 hover:bg-change-deleted/12 opacity-75";
+    case "modified":
+      return "bg-change-modified/6 hover:bg-change-modified/12";
+    default:
+      return "hover:bg-accent/60";
+  }
+}
+
+function StatusPip({ status }: { status: DiffStatus }) {
+  if (status === "unchanged") return null;
+
+  const map: Record<Exclude<DiffStatus, "unchanged">, { label: string; cls: string }> = {
+    added: {
+      label: "A",
+      cls: "text-change-added border-change-added/30 bg-change-added/10",
+    },
+    modified: {
+      label: "M",
+      cls: "text-change-modified border-change-modified/30 bg-change-modified/10",
+    },
+    deleted: {
+      label: "D",
+      cls: "text-change-deleted border-change-deleted/30 bg-change-deleted/10",
+    },
+  };
+
+  const { label, cls } = map[status];
+  return (
+    <Badge
+      variant="outline"
+      className={`h-4 min-w-4 justify-center rounded px-1 font-mono text-[10px] font-medium ${cls}`}
+    >
+      {label}
+    </Badge>
+  );
+}
+
+interface TreeBranchProps {
+  node: DiffNode;
+  depth: number;
+  expanded: Set<string>;
+  forceExpand: boolean;
+  onToggleDir: (path: string) => void;
+}
+
+function TreeBranch({
+  node,
+  depth,
+  expanded,
+  forceExpand,
+  onToggleDir,
+}: TreeBranchProps) {
+  const indentPx = depth * 16 + 10;
+
+  if (node.kind === "file") {
+    const isDeleted = node.status === "deleted";
+    return (
+      <div
+        className={`group flex h-7 items-center gap-2 rounded-md pr-3 text-[13px] transition-colors ${statusRowClass(node.status)}`}
+        style={{ paddingLeft: `${indentPx + 18}px` }}
+      >
+        <FileText className="size-3.5 shrink-0 text-muted-foreground/70" />
+        <span
+          className={`min-w-0 flex-1 truncate select-text ${
+            isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
+          }`}
+          title={node.path}
+        >
+          {node.name}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-3 text-[11px] tabular-nums text-muted-foreground">
+          {node.status === "modified" && node.old_size !== undefined && node.old_size !== node.size ? (
+            <span>
+              <span className="line-through opacity-60">{formatSize(node.old_size)}</span>
+              {" → "}
+              <span className="text-change-modified">{formatSize(node.size)}</span>
+            </span>
+          ) : (
+            <span>{formatSize(node.size)}</span>
+          )}
+
+          {node.modified && (
+            <span className="w-[74px] text-right text-muted-foreground/80">
+              {node.modified}
+            </span>
+          )}
+
+          <div className="flex w-5 justify-end">
+            <StatusPip status={node.status} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isOpen = forceExpand || expanded.has(node.path);
+  const hasChildren = node.children.length > 0;
+  const hasCounts =
+    node.counts.added > 0 || node.counts.deleted > 0 || node.counts.modified > 0;
+
+  return (
+    <Collapsible
+      open={isOpen}
+      onOpenChange={() => onToggleDir(node.path)}
+    >
+      <CollapsibleTrigger
+        render={
+          <button
+            type="button"
+            className={`group flex h-7 w-full items-center gap-1.5 rounded-md pr-3 text-left text-[13px] transition-colors ${statusRowClass(node.status)}`}
+            style={{ paddingLeft: `${indentPx}px` }}
+          />
+        }
+      >
+        <ChevronRight
+          className={`size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150 ${
+            isOpen ? "rotate-90" : ""
+          } ${hasChildren ? "" : "opacity-25"}`}
+        />
+        {isOpen ? (
+          <FolderOpen className="size-3.5 shrink-0 text-foreground/70" />
+        ) : (
+          <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+        )}
+
+        <span
+          className={`min-w-0 flex-1 truncate font-medium ${
+            node.status === "deleted"
+              ? "line-through text-muted-foreground"
+              : "text-foreground"
+          }`}
+          title={node.path}
+        >
+          {node.name}
+        </span>
+
+        {node.truncated && (
+          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            depth limit
+          </span>
+        )}
+
+        {hasCounts && (
+          <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
+            {node.counts.added > 0 && (
+              <span className="text-change-added">+{node.counts.added}</span>
+            )}
+            {node.counts.modified > 0 && (
+              <span className="text-change-modified">~{node.counts.modified}</span>
+            )}
+            {node.counts.deleted > 0 && (
+              <span className="text-change-deleted">-{node.counts.deleted}</span>
+            )}
+          </div>
+        )}
+
+        <div className="flex w-5 justify-end">
+          <StatusPip status={node.status} />
+        </div>
+      </CollapsibleTrigger>
+
+      {hasChildren && (
+        <CollapsibleContent>
+          <div className="relative">
+            <span
+              className="pointer-events-none absolute top-0 bottom-0 w-px bg-border/60"
+              style={{ left: `${indentPx + 6}px` }}
+            />
+            {node.children.map((child) => (
+              <TreeBranch
+                key={child.path}
+                node={child}
+                depth={depth + 1}
+                expanded={expanded}
+                forceExpand={forceExpand}
+                onToggleDir={onToggleDir}
+              />
+            ))}
+          </div>
+        </CollapsibleContent>
+      )}
+    </Collapsible>
+  );
+}
+
+export function TreeView({
+  nodes,
+  expanded,
+  forceExpand,
+  onToggleDir,
+}: TreeViewProps) {
+  if (nodes.length === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+        No matching files or folders.
+      </div>
+    );
+  }
+
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="px-2 py-2">
+        {nodes.map((node) => (
+          <TreeBranch
+            key={node.path}
+            node={node}
+            depth={0}
+            expanded={expanded}
+            forceExpand={forceExpand}
+            onToggleDir={onToggleDir}
+          />
+        ))}
+      </div>
+    </ScrollArea>
+  );
+}

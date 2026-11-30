@@ -1,15 +1,106 @@
+mod git;
+
 use std::fs;
 use std::path::Path;
 
-use declutter::{DEFAULT_OUTPUT_NAME, DeclutterIndex};
+use declutter::{DEFAULT_OUTPUT_NAME, DeclutterIndex, DiffResult, ScanOptions, diff_indices, scan};
+use serde::Serialize;
 
-#[tauri::command]
-fn load_index(folder_path: &str) -> Result<DeclutterIndex, String> {
-    let index_path = Path::new(folder_path).join(DEFAULT_OUTPUT_NAME);
+use crate::git::CommitInfo;
+
+#[derive(Debug, Serialize)]
+pub struct FolderState {
+    pub folder_path: String,
+    pub is_git_repo: bool,
+    pub commits: Vec<CommitInfo>,
+    pub diff: DiffResult,
+}
+
+fn load_working_index(folder: &Path) -> Result<DeclutterIndex, String> {
+    let index_path = folder.join(DEFAULT_OUTPUT_NAME);
     let raw = fs::read_to_string(&index_path)
         .map_err(|err| format!("failed to read {}: {err}", index_path.display()))?;
     serde_json::from_str(&raw)
         .map_err(|err| format!("failed to parse {}: {err}", index_path.display()))
+}
+
+#[tauri::command]
+fn open_folder(folder_path: &str) -> Result<FolderState, String> {
+    let folder = Path::new(folder_path);
+    let index = load_working_index(folder)?;
+    let is_git_repo = git::is_git_repo(folder);
+    let commits = if is_git_repo {
+        git::list_commits(folder)
+    } else {
+        Vec::new()
+    };
+    let diff = diff_indices(None, &index);
+
+    Ok(FolderState {
+        folder_path: folder_path.to_string(),
+        is_git_repo,
+        commits,
+        diff,
+    })
+}
+
+#[tauri::command]
+fn diff_folder(
+    folder_path: &str,
+    base_rev: Option<String>,
+    target_rev: Option<String>,
+) -> Result<DiffResult, String> {
+    let folder = Path::new(folder_path);
+    let target = match target_rev.as_deref() {
+        Some(rev) => git::load_index_at_commit(folder, rev)?,
+        None => load_working_index(folder)?,
+    };
+    let base = match base_rev.as_deref() {
+        Some(rev) => Some(git::load_index_at_commit(folder, rev)?),
+        None => None,
+    };
+    Ok(diff_indices(base.as_ref(), &target))
+}
+
+#[tauri::command]
+fn rescan_folder(folder_path: &str, max_depth: usize) -> Result<FolderState, String> {
+    let folder = Path::new(folder_path)
+        .canonicalize()
+        .map_err(|err| format!("failed to access {folder_path}: {err}"))?;
+
+    let output_path = folder.join(DEFAULT_OUTPUT_NAME);
+    let opts = ScanOptions {
+        max_depth: if max_depth == 0 {
+            None
+        } else {
+            Some(max_depth)
+        },
+        include_hidden: false,
+        output_path: Some(output_path.clone()),
+        ..ScanOptions::default()
+    };
+
+    let index = scan(&folder, &opts).map_err(|err| format!("scan failed: {err}"))?;
+    let mut json =
+        serde_json::to_string_pretty(&index).map_err(|err| format!("serialize failed: {err}"))?;
+    json.push('\n');
+    fs::write(&output_path, json)
+        .map_err(|err| format!("failed to write {}: {err}", output_path.display()))?;
+
+    let is_git_repo = git::is_git_repo(&folder);
+    let commits = if is_git_repo {
+        git::list_commits(&folder)
+    } else {
+        Vec::new()
+    };
+    let diff = diff_indices(None, &index);
+
+    Ok(FolderState {
+        folder_path: folder.display().to_string(),
+        is_git_repo,
+        commits,
+        diff,
+    })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -17,7 +108,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![load_index])
+        .invoke_handler(tauri::generate_handler![
+            open_folder,
+            diff_folder,
+            rescan_folder
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

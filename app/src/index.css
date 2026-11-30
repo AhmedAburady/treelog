@@ -11,6 +11,13 @@
   --font-heading: "Bricolage Grotesque Variable", var(--font-sans);
   --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* macOS overlay title bar (same numbers as bomby): trafficLightPosition {x: 20, y: 30} puts the
+     buttons' center 27.5pt from the window top and their left edge at 20pt. The inset sidebar and
+     panel start 0.5rem down/in, so these calc() values keep rows and content on those lines at any
+     zoom (root font-size scaling). h-titlebar: title bar rows; pl-sidebar-edge: sidebar sections
+     (each row adds its own 0.5rem). */
+  --spacing-titlebar: calc(55px - 1rem);
+  --spacing-sidebar-edge: calc(20px - 0.5rem);
   --color-brand-charcoal: var(--brand-charcoal);
   --color-brand-violet: var(--brand-violet);
   --color-brand-lime: var(--brand-lime);
@@ -121,9 +128,10 @@
   --change-moved: #6cb6ff;
 }
 
-/* Brand glow: violet light from beyond the window's top-left corner, behind the inset sidebar. */
+/* Brand glow from beyond the window's top-left corner, behind the inset sidebar:
+   lime in light mode, violet in dark mode. */
 :root {
-  --brand-glow: color-mix(in oklab, var(--brand-violet) 10%, transparent);
+  --brand-glow: color-mix(in oklab, var(--brand-lime) 22%, transparent);
 }
 
 .dark {

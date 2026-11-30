@@ -1,16 +1,18 @@
 # Treelog
 
+![Treelog: track the untrackable](docs/brand/readme-cover.png)
+
 A minimal, cross-platform folder tree tracker. **Treelog** indexes any folder into a single hidden `.treelog.json` file so Git tracks its history cleanly, while the desktop app renders an interactive tree with commit-by-commit diffs.
 
-Built with Rust, Tauri v2, and React—designed to stay fast and metadata-only, even on cloud-mounted drives (Box Drive, iCloud, OneDrive).
+Built with Rust, Tauri v2, and React, designed to stay fast and metadata-only, even on cloud-mounted drives (Box Drive, iCloud, OneDrive).
 
 ---
 
 ## How It Works
 
-1. **One hidden file (`.treelog.json`):** Deterministic, pretty-printed JSON with no volatile timestamps—if nothing changed on disk, Git sees zero diff.
+1. **One hidden file (`.treelog.json`):** Deterministic, pretty-printed JSON with no volatile timestamps: if nothing changed on disk, Git sees zero diff.
 2. **Your rules (`.treelogignore`):** Standard `.gitignore`-style patterns control what gets hidden or kept opaque. `.gitignore` itself is intentionally ignored by `tl` so a folder can gitignore all its files while tracking only `.treelog.json` and `.treelogignore`.
-3. **Git is the history engine:** Every snapshot is a normal Git commit—no database, no duplicate copies of your files.
+3. **Git is the history engine:** Every snapshot is a normal Git commit: no database, no duplicate copies of your files.
 
 ---
 

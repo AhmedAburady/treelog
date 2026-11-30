@@ -1,0 +1,233 @@
+# Builds Treelog (desktop app) and `tl` (CLI) for macOS Apple Silicon (signed & notarized)
+# and Linux x86_64 (AppImage + CLI), attaching all artifacts to a draft GitHub release.
+# Start manually from Actions > Release > Run workflow on `main`. See docs/releasing.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Create draft release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify versions and create draft release
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version app/src-tauri/tauri.conf.json)
+          cli_version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
+          app_crate_version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' app/src-tauri/Cargo.toml | head -n 1)
+          if [ "$version" != "$cli_version" ] || [ "$version" != "$app_crate_version" ]; then
+            echo "::error::Version mismatch: tauri.conf.json=$version, Cargo.toml=$cli_version, app/src-tauri/Cargo.toml=$app_crate_version"
+            exit 1
+          fi
+
+          tag="v$version"
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != "true" ]; then
+              echo "::error::$tag is already published; bump the version before releasing again"
+              exit 1
+            fi
+          else
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$head" != "$GITHUB_SHA" ]; then
+              echo "::error::main moved to $head during release start; re-run on latest main"
+              exit 1
+            fi
+            gh release create "$tag" --draft --title "Treelog $version" --generate-notes
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS Apple Silicon (signed & notarized)
+    needs: prepare
+    runs-on: xcode-27
+    permissions:
+      contents: write
+    environment: release
+    timeout-minutes: 45
+    env:
+      APP: app/src-tauri/target/release/bundle/macos/Treelog.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No caches in release builds: signed artifacts are always built from scratch.
+      - uses: jdx/mise-action@fc42bcc7ddbf51124c30f95a877a0c5168a3bfde # v5.2.1
+        with:
+          install_args: rust bun just
+          cache: false
+
+      - name: Install frontend dependencies
+        run: just app-install
+
+      - name: Import Developer ID signing certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/treelog-signing.keychain-db"
+          password=$(openssl rand -base64 24)
+          echo "::add-mask::$password"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/treelog-devid.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/treelog-devid.p12" -k "$keychain" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/treelog-devid.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          keychains=("$keychain")
+          while IFS= read -r line; do
+            keychains+=("$(printf '%s' "$line" | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//')")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "${keychains[@]}"
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "::error::APPLE_CERTIFICATE holds no Developer ID Application identity"
+            exit 1
+          fi
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Write notarization API key
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
+          chmod 600 "$key"
+          echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
+
+      - name: Build, sign, and notarize Treelog.app + DMG
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+        run: just app-build
+
+      - name: Notarize and staple the DMG
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          dmg=$(ls app/src-tauri/target/release/bundle/dmg/*.dmg)
+          auth=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
+          result=$(xcrun notarytool submit "$dmg" "${auth[@]}" --wait --timeout 30m --output-format json)
+          echo "$result"
+          if [ "$(jq -r .status <<<"$result")" != "Accepted" ]; then
+            xcrun notarytool log "$(jq -r .id <<<"$result")" "${auth[@]}"
+            exit 1
+          fi
+          xcrun stapler staple "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Verify Gatekeeper checks
+        run: |
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          xcrun stapler validate "$DMG"
+          spctl --assess --type execute --verbose=4 "$APP"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG"
+
+      - name: Build and sign standalone tl CLI binary
+        run: |
+          just release
+          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" target/release/tl
+          codesign --verify --strict --verbose=2 target/release/tl
+          tar -C target/release -czf "$RUNNER_TEMP/tl-macos-aarch64.tar.gz" tl
+
+      - name: Upload macOS artifacts to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          cp "$DMG" "$RUNNER_TEMP/Treelog.dmg"
+          gh release upload "$TAG" \
+            "$DMG" \
+            "$RUNNER_TEMP/Treelog.dmg" \
+            "$RUNNER_TEMP/tl-macos-aarch64.tar.gz" \
+            --clobber
+
+      - name: Clean up temporary keychain and API key
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then security delete-keychain "$KEYCHAIN" || true; fi
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+  linux:
+    name: Linux x86_64 (AppImage + CLI)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Tauri Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libxdo-dev \
+            libssl-dev \
+            file
+
+      - uses: jdx/mise-action@fc42bcc7ddbf51124c30f95a877a0c5168a3bfde # v5.2.1
+        with:
+          install_args: rust bun just
+          cache: false
+
+      - name: Install frontend dependencies
+        run: just app-install
+
+      - name: Build Linux AppImage
+        run: cd app && bun run tauri build --bundles appimage
+
+      - name: Build standalone tl CLI binary
+        run: |
+          just release
+          tar -C target/release -czf "$RUNNER_TEMP/tl-linux-x86_64.tar.gz" tl
+
+      - name: Upload Linux artifacts to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          appimage=$(ls app/src-tauri/target/release/bundle/appimage/*.AppImage)
+          cp "$appimage" "$RUNNER_TEMP/Treelog.AppImage"
+          gh release upload "$TAG" \
+            "$appimage" \
+            "$RUNNER_TEMP/Treelog.AppImage" \
+            "$RUNNER_TEMP/tl-linux-x86_64.tar.gz" \
+            --clobber

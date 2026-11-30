@@ -1,6 +1,6 @@
 [package]
 name = "treelog-app"
-version = "0.1.0"
+version = "0.1.1"
 description = "Desktop viewer for .treelog.json folder trees and git diffs"
 authors = ["treelog"]
 edition = "2024"
@@ -25,6 +25,7 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2.14"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

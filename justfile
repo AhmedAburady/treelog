@@ -68,8 +68,8 @@ app-dev:
 
 # Build the Tauri desktop app bundle
 [group('app')]
-app-build:
-    cd app && bun run tauri build
+app-build *args:
+    cd app && bun run tauri build {{args}}
 
 # Rebuild the legacy app icons (icns/ico/png, used before macOS 26) from the Icon Composer file
 [group('app')]

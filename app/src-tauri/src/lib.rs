@@ -1,4 +1,5 @@
 mod git;
+mod updates;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -245,16 +246,27 @@ fn reveal_item(app: tauri::AppHandle, path: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    // Only release builds update themselves (updates.rs); development builds never check.
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
+        .manage(updates::Updates::default())
+        .setup(|app| {
+            updates::check_in_background(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             open_folder,
             init_folder,
             commit_snapshot,
             diff_folder,
             open_item,
-            reveal_item
+            reveal_item,
+            updates::update_status,
+            updates::install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

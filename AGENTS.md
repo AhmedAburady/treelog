@@ -21,6 +21,7 @@
 - `app/src-tauri/icons/Treelog.icon` — Icon Composer source of the app icon (light, dark, clear, tinted; Liquid Glass). It is listed in `bundle.icon`, so tauri-bundler (>= 2.10.6) compiles it into `Assets.car` and sets `CFBundleIconName` for macOS 26+. `just app-icon` regenerates the legacy `icon.icns`/`.ico`/PNGs (pre-26 fallback) from its light rendition. Edit it in Xcode's Icon Composer (`just app-icon-edit`), not by hand.
 - `app/src-tauri/icons/dmg-background{,@2x}.png` — DMG window art (660 x 400, app at 180,200, Applications at 480,200), exported from the Paper "Brand" page; `just app-icon` merges them into `dmg-background.tiff` for `bundle.macOS.dmg`.
 - `docs/brand/` — brand assets (social card, light/dark icon renders). Brand: Deep Charcoal `#18181C`, Electric Violet `#7238FA`, Acid Lime `#B8F500`; Bricolage Grotesque (wordmark/display), Geist (UI), Geist Mono (labels). Tagline: "Track the untrackable."
+- `app/src-tauri/src/updates.rs` + `app/src/hooks/use-app-update.ts` — in-app updates (release builds only): `tauri-plugin-updater` checks `latest.json` on the latest GitHub release at launch; the page shows a shadcn Sonner toast ("New version available vX [Update]"). Update bundles are signed with the updater key (`TAURI_SIGNING_PRIVATE_KEY`); `tauri.release.conf.json` turns on `createUpdaterArtifacts` for CI builds. See `docs/releasing.md`.
 - `mise.toml` — pinned latest stable toolchains (`rust` with `clippy`, `rustfmt`, `rust-src`; `bun`; `just`).
 - `justfile` — command runner for all CLI and desktop app tasks (`just check` checks both).
 

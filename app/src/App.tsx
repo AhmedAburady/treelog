@@ -7,7 +7,9 @@ import { TopToolbar } from "@/components/top-toolbar";
 import { TreeView } from "@/components/tree-view";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAppUpdate } from "@/hooks/use-app-update";
 import { useTreelogFolder } from "@/hooks/use-treelog-folder";
 import { useWindowZoom } from "@/hooks/use-window-zoom";
 import { countTotals, filterTree, formatSize } from "@/lib/format";
@@ -43,6 +45,7 @@ function EmptyState({ onOpenFolder }: { onOpenFolder: () => void }) {
 
 export default function App() {
   useWindowZoom();
+  useAppUpdate();
 
   const treelog = useTreelogFolder();
   const [search, setSearch] = useState("");
@@ -200,6 +203,7 @@ export default function App() {
 
         <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </SidebarProvider>
+      <Toaster position="bottom-right" />
     </TooltipProvider>
   );
 }

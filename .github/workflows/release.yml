@@ -131,8 +131,11 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+          # Signs the in-app update (Treelog.app.tar.gz) with the updater key (docs/releasing.md).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          just app-build && exit 0
+          just app-build --config src-tauri/tauri.release.conf.json && exit 0
           for attempt in 1 2 3; do
             echo "::warning::DMG bundling failed; detaching leftover images and retrying ($attempt/3)"
             hdiutil info | awk '/^image-path/ { tmp = ($0 ~ /bundle\/macos\/rw\./) }
@@ -140,7 +143,7 @@ jobs:
               while read -r dev; do hdiutil detach -force "$dev" || true; done
             rm -f app/src-tauri/target/release/bundle/macos/rw.*.dmg
             sleep $((attempt * 10))
-            (cd app && bun run tauri bundle --bundles app,dmg --verbose) && exit 0
+            (cd app && bun run tauri bundle --bundles app,dmg --config src-tauri/tauri.release.conf.json --verbose) && exit 0
           done
           exit 1
 
@@ -185,6 +188,8 @@ jobs:
             "$DMG" \
             "$RUNNER_TEMP/Treelog.dmg" \
             "$RUNNER_TEMP/tl-macos-aarch64.tar.gz" \
+            "$APP.tar.gz" \
+            "$APP.tar.gz.sig" \
             --clobber
 
       - name: Clean up temporary keychain and API key
@@ -227,7 +232,11 @@ jobs:
         run: just app-install
 
       - name: Build Linux AppImage
-        run: cd app && bun run tauri build --bundles appimage
+        env:
+          # Signs the AppImage for in-app updates (docs/releasing.md).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: cd app && bun run tauri build --bundles appimage --config src-tauri/tauri.release.conf.json
 
       - name: Build standalone tl CLI binary
         run: |
@@ -243,6 +252,42 @@ jobs:
           cp "$appimage" "$RUNNER_TEMP/Treelog.AppImage"
           gh release upload "$TAG" \
             "$appimage" \
+            "$appimage.sig" \
             "$RUNNER_TEMP/Treelog.AppImage" \
             "$RUNNER_TEMP/tl-linux-x86_64.tar.gz" \
             --clobber
+
+  # What installed copies read to find this version once the release is published
+  # (plugins.updater.endpoints in app/src-tauri/tauri.conf.json): each platform's update URL
+  # and the contents of its signature, written by the macOS and Linux jobs above.
+  updater-manifest:
+    name: Write latest.json (in-app updates)
+    needs: [prepare, macos, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - name: Write and upload latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          appimage="Treelog_${VERSION}_amd64.AppImage"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir sigs \
+            --pattern Treelog.app.tar.gz.sig --pattern "$appimage.sig"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg mac_sig "$(cat sigs/Treelog.app.tar.gz.sig)" \
+            --arg mac_url "$base/Treelog.app.tar.gz" \
+            --arg linux_sig "$(cat "sigs/$appimage.sig")" \
+            --arg linux_url "$base/$appimage" \
+            '{version: $version, pub_date: $date, platforms: {
+               "darwin-aarch64": {signature: $mac_sig, url: $mac_url},
+               "linux-x86_64": {signature: $linux_sig, url: $linux_url}}}' \
+            > latest.json
+          cat latest.json
+          gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber

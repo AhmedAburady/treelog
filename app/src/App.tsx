@@ -4,10 +4,11 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, X } from "lucide-react";
 import { InitFolderCard } from "@/components/init-folder-card";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { Sidebar } from "@/components/sidebar";
+import { AppSidebar } from "@/components/sidebar";
 import { type DiffMode, TopToolbar } from "@/components/top-toolbar";
 import { TreeView } from "@/components/tree-view";
 import { Button } from "@/components/ui/button";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWindowZoom } from "@/hooks/use-window-zoom";
 import {
@@ -353,8 +354,8 @@ export default function App() {
 
   return (
     <TooltipProvider delay={250}>
-      <div className="flex h-full w-full overflow-hidden bg-background text-foreground">
-        <Sidebar
+      <SidebarProvider className="h-svh overflow-hidden">
+        <AppSidebar
           folderPath={folderState?.folder_path ?? null}
           initialized={folderState?.initialized ?? false}
           folders={folders}
@@ -373,8 +374,9 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <main className="flex min-w-0 flex-1 flex-col bg-background">
+        <SidebarInset className="min-w-0 overflow-hidden">
           <TopToolbar
+            title={folderState?.folder_name ?? null}
             search={search}
             onSearchChange={setSearch}
             showCommitMode={isCommitSelected}
@@ -434,10 +436,10 @@ export default function App() {
           ) : (
             <EmptyState onOpenFolder={() => void handleOpenFolderDialog()} />
           )}
-        </main>
+        </SidebarInset>
 
         <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      </div>
+      </SidebarProvider>
     </TooltipProvider>
   );
 }

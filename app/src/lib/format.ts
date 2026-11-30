@@ -56,7 +56,8 @@ export function filterTree(
         node.status !== "unchanged" ||
         node.counts.added > 0 ||
         node.counts.deleted > 0 ||
-        node.counts.modified > 0;
+        node.counts.modified > 0 ||
+        node.counts.moved > 0;
 
       if (changesOnly && !selfHasChange && filteredChildren.length === 0) {
         continue;

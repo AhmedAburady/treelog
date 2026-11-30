@@ -29,7 +29,8 @@ const DEPTH_LABELS: Record<string, string> = {
 interface TopToolbarProps {
   search: string;
   onSearchChange: (value: string) => void;
-  isDiffActive: boolean;
+  showCommitMode: boolean;
+  showDiffControls: boolean;
   diffCounts: DiffCounts | null;
   diffMode: DiffMode;
   onDiffModeChange: (mode: DiffMode) => void;
@@ -45,7 +46,8 @@ interface TopToolbarProps {
 export function TopToolbar({
   search,
   onSearchChange,
-  isDiffActive,
+  showCommitMode,
+  showDiffControls,
   diffCounts,
   diffMode,
   onDiffModeChange,
@@ -84,39 +86,44 @@ export function TopToolbar({
       </div>
 
       <div className="flex items-center gap-2">
-        {isDiffActive && diffCounts && (
+        {showDiffControls && diffCounts && (
           <>
             <div className="flex items-center gap-2 rounded-md bg-secondary/70 px-2.5 py-1 font-mono text-xs tabular-nums">
               <span className="text-change-added">+{diffCounts.added}</span>
               <span className="text-change-modified">~{diffCounts.modified}</span>
+              {diffCounts.moved > 0 && (
+                <span className="text-change-moved">⇄{diffCounts.moved}</span>
+              )}
               <span className="text-change-deleted">-{diffCounts.deleted}</span>
             </div>
 
-            <ToggleGroup
-              value={[diffMode]}
-              onValueChange={(vals) => {
-                const picked = vals[vals.length - 1];
-                if (picked === "commit" || picked === "since") {
-                  onDiffModeChange(picked);
-                }
-              }}
-              size="sm"
-              spacing={0}
-              className="rounded-md bg-secondary/70 p-0.5"
-            >
-              <ToggleGroupItem
-                value="commit"
-                className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
+            {showCommitMode && (
+              <ToggleGroup
+                value={[diffMode]}
+                onValueChange={(vals) => {
+                  const picked = vals[vals.length - 1];
+                  if (picked === "commit" || picked === "since") {
+                    onDiffModeChange(picked);
+                  }
+                }}
+                size="sm"
+                spacing={0}
+                className="rounded-md bg-secondary/70 p-0.5"
               >
-                This commit
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="since"
-                className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
-              >
-                Since → now
-              </ToggleGroupItem>
-            </ToggleGroup>
+                <ToggleGroupItem
+                  value="commit"
+                  className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
+                >
+                  This commit
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="since"
+                  className="h-7 rounded-sm px-2.5 text-xs data-pressed:bg-accent data-pressed:text-foreground"
+                >
+                  Since → now
+                </ToggleGroupItem>
+              </ToggleGroup>
+            )}
 
             <ToggleGroup
               value={[changesOnly ? "changes" : "all"]}

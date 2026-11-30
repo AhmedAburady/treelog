@@ -46,6 +46,8 @@ function statusRowClass(status: DiffStatus): string {
       return "bg-change-deleted/8 hover:bg-change-deleted/14 opacity-75";
     case "modified":
       return "bg-change-modified/8 hover:bg-change-modified/14";
+    case "moved":
+      return "bg-change-moved/8 hover:bg-change-moved/14";
     default:
       return "hover:bg-accent/60";
   }
@@ -63,6 +65,10 @@ const PIP_STYLES: Record<Exclude<DiffStatus, "unchanged">, { label: string; cls:
   deleted: {
     label: "D",
     cls: "text-change-deleted border-change-deleted/30 bg-change-deleted/10",
+  },
+  moved: {
+    label: "R",
+    cls: "text-change-moved border-change-moved/30 bg-change-moved/10",
   },
 };
 
@@ -154,7 +160,7 @@ function FileRow({
       >
         <FileText className="size-4 shrink-0 text-muted-foreground/70" />
         <span
-          className={`min-w-0 flex-1 truncate ${
+          className={`min-w-0 truncate ${
             isDeleted ? "line-through text-muted-foreground" : "text-foreground/90"
           }`}
           title={node.path}
@@ -162,7 +168,16 @@ function FileRow({
           {node.name}
         </span>
 
-        <div className="flex shrink-0 items-center gap-3.5 text-xs tabular-nums text-muted-foreground">
+        {node.moved_from && (
+          <span
+            className="min-w-0 flex-1 truncate text-xs text-change-moved/85"
+            title={`Moved from ${node.moved_from}`}
+          >
+            ← {node.moved_from}
+          </span>
+        )}
+
+        <div className="ml-auto flex shrink-0 items-center gap-3.5 text-xs tabular-nums text-muted-foreground">
           <FileSizeLabel node={node} />
           {node.modified && (
             <span className="w-[5.25rem] text-right text-muted-foreground/80">
@@ -198,7 +213,10 @@ function DirRow({
   const isOpen = forceExpand || expanded.has(node.path);
   const hasChildren = node.children.length > 0;
   const hasCounts =
-    node.counts.added > 0 || node.counts.deleted > 0 || node.counts.modified > 0;
+    node.counts.added > 0 ||
+    node.counts.deleted > 0 ||
+    node.counts.modified > 0 ||
+    node.counts.moved > 0;
   const isDeleted = node.status === "deleted";
 
   return (
@@ -246,6 +264,9 @@ function DirRow({
               )}
               {node.counts.modified > 0 && (
                 <span className="text-change-modified">~{node.counts.modified}</span>
+              )}
+              {node.counts.moved > 0 && (
+                <span className="text-change-moved">⇄{node.counts.moved}</span>
               )}
               {node.counts.deleted > 0 && (
                 <span className="text-change-deleted">-{node.counts.deleted}</span>

@@ -1,9 +1,10 @@
-export type DiffStatus = "unchanged" | "added" | "deleted" | "modified";
+export type DiffStatus = "unchanged" | "added" | "deleted" | "modified" | "moved";
 
 export interface DiffCounts {
   added: number;
   deleted: number;
   modified: number;
+  moved: number;
 }
 
 export interface DiffDirNode {
@@ -25,6 +26,7 @@ export interface DiffFileNode {
   old_size?: number;
   modified?: string;
   old_modified?: string;
+  moved_from?: string;
 }
 
 export type DiffNode = DiffDirNode | DiffFileNode;
@@ -45,7 +47,14 @@ export interface CommitInfo {
 
 export interface FolderState {
   folder_path: string;
+  folder_name: string;
+  initialized: boolean;
   is_git_repo: boolean;
   commits: CommitInfo[];
-  diff: DiffResult;
+  uncommitted_counts: DiffCounts;
+  diff: DiffResult | null;
+}
+
+export function hasAnyChanges(counts: DiffCounts): boolean {
+  return counts.added > 0 || counts.deleted > 0 || counts.modified > 0 || counts.moved > 0;
 }

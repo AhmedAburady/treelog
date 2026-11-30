@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "r
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, X } from "lucide-react";
+import { InitFolderCard } from "@/components/init-folder-card";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Sidebar } from "@/components/sidebar";
 import { type DiffMode, TopToolbar } from "@/components/top-toolbar";
@@ -15,9 +16,15 @@ import {
   filterTree,
   formatSize,
 } from "@/lib/format";
-import type { DiffResult, FolderState } from "@/types";
+import {
+  type DiffCounts,
+  type DiffResult,
+  type FolderState,
+  hasAnyChanges,
+} from "@/types";
 
 const FOLDERS_STORAGE_KEY = "treelog.folders";
+const EMPTY_COUNTS: DiffCounts = { added: 0, deleted: 0, modified: 0, moved: 0 };
 
 function loadSavedFolders(): string[] {
   try {
@@ -49,8 +56,8 @@ function EmptyState({ onOpenFolder }: { onOpenFolder: () => void }) {
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">No folder opened</p>
         <p className="max-w-xs text-xs text-muted-foreground">
-          Choose any folder with a <code className="text-foreground/80">.treelog.json</code>{" "}
-          index to browse its tree and inspect git diffs.
+          Open any folder to browse its tree, initialize{" "}
+          <code className="text-foreground/80">.treelog.json</code>, and inspect git diffs.
         </p>
       </div>
       <Button
@@ -80,28 +87,76 @@ export default function App() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [isCommitting, setIsCommitting] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const deferredSearch = useDeferredValue(search);
 
-  async function openFolderPath(path: string) {
+  function applyLoadedState(state: FolderState, resetExpand: boolean) {
+    setFolderState(state);
+    setDiff(state.diff);
+    if (resetExpand && state.diff) {
+      const initialDepth = hasAnyChanges(state.uncommitted_counts) ? 0 : 1;
+      setExpanded(new Set(collectDirPaths(state.diff.entries, initialDepth)));
+    }
+  }
+
+  async function openFolderPath(path: string, resetExpand = true) {
     setError(null);
     try {
       const state = await invoke<FolderState>("open_folder", { folderPath: path });
-      setFolderState(state);
-      setDiff(state.diff);
       setSelectedRev(null);
       setChangesOnly(false);
+      applyLoadedState(state, resetExpand);
       if (!folders.includes(state.folder_path)) {
         const next = [...folders, state.folder_path];
         setFolders(next);
         persistFolders(next);
       }
-      setExpanded(new Set(collectDirPaths(state.diff.entries, 1)));
     } catch (err) {
       setError(typeof err === "string" ? err : String(err));
+    }
+  }
+
+  async function handleInitFolder(depth: number, initGit: boolean) {
+    if (!folderState) return;
+    setError(null);
+    setIsInitializing(true);
+    try {
+      const state = await invoke<FolderState>("init_folder", {
+        folderPath: folderState.folder_path,
+        maxDepth: depth,
+        initGit,
+      });
+      setSelectedRev(null);
+      setChangesOnly(false);
+      applyLoadedState(state, true);
+    } catch (err) {
+      setError(typeof err === "string" ? err : String(err));
+    } finally {
+      setIsInitializing(false);
+    }
+  }
+
+  async function handleCommitSnapshot(message: string) {
+    if (!folderState) return;
+    setError(null);
+    setIsCommitting(true);
+    try {
+      const state = await invoke<FolderState>("commit_snapshot", {
+        folderPath: folderState.folder_path,
+        message: message.trim() || null,
+      });
+      setSelectedRev(null);
+      setChangesOnly(false);
+      applyLoadedState(state, false);
+    } catch (err) {
+      setError(typeof err === "string" ? err : String(err));
+    } finally {
+      setIsCommitting(false);
     }
   }
 
@@ -133,15 +188,11 @@ export default function App() {
     setError(null);
     setIsScanning(true);
     try {
-      const depthNum = Number(maxDepth);
-      const state = await invoke<FolderState>("rescan_folder", {
+      const state = await invoke<FolderState>("open_folder", {
         folderPath: folderState.folder_path,
-        maxDepth: Number.isNaN(depthNum) || depthNum === 0 ? 3 : depthNum,
       });
-      setFolderState(state);
-      setDiff(state.diff);
       setSelectedRev(null);
-      setChangesOnly(false);
+      applyLoadedState(state, false);
     } catch (err) {
       setError(typeof err === "string" ? err : String(err));
     } finally {
@@ -188,6 +239,21 @@ export default function App() {
     // Load the first saved folder once on startup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Live refresh on window focus when viewing the current working folder
+  useEffect(() => {
+    const onFocus = () => {
+      if (folderState?.initialized && selectedRev === null) {
+        void invoke<FolderState>("open_folder", {
+          folderPath: folderState.folder_path,
+        })
+          .then((state) => applyLoadedState(state, false))
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [folderState?.folder_path, folderState?.initialized, selectedRev]);
 
   useEffect(() => {
     const onContextMenu = (e: MouseEvent) => {
@@ -249,12 +315,14 @@ export default function App() {
   }
 
   const numericDepth = Number(maxDepth) || 0;
-  const isDiffActive = selectedRev !== null;
+  const isCommitSelected = selectedRev !== null;
+  const hasActiveDiff =
+    isCommitSelected || (diff !== null && hasAnyChanges(diff.counts));
 
   const visibleNodes = useMemo(() => {
     if (!diff) return [];
-    return filterTree(diff.entries, deferredSearch, changesOnly && isDiffActive, numericDepth);
-  }, [diff, deferredSearch, changesOnly, isDiffActive, numericDepth]);
+    return filterTree(diff.entries, deferredSearch, changesOnly && hasActiveDiff, numericDepth);
+  }, [diff, deferredSearch, changesOnly, hasActiveDiff, numericDepth]);
 
   const totals = useMemo(() => (diff ? countTotals(diff.entries) : null), [diff]);
 
@@ -273,29 +341,35 @@ export default function App() {
       ? `${totals.files} files · ${totals.dirs} folders · ${formatSize(totals.bytes)}`
       : "";
 
-  const statusRight = isDiffActive
+  const statusRight = isCommitSelected
     ? diffMode === "commit"
       ? `Commit ${selectedRev.slice(0, 7)} (parent → commit)`
-      : `Since ${selectedRev.slice(0, 7)} → current`
-    : diff?.max_depth
-      ? `Indexed max depth ${diff.max_depth}`
-      : "Unlimited depth";
+      : `Since ${selectedRev.slice(0, 7)} → live`
+    : hasActiveDiff
+      ? "Uncommitted changes vs HEAD"
+      : diff?.max_depth
+        ? `Indexed max depth ${diff.max_depth}`
+        : "Unlimited depth";
 
   return (
     <TooltipProvider delay={250}>
       <div className="flex h-full w-full overflow-hidden bg-background text-foreground">
         <Sidebar
           folderPath={folderState?.folder_path ?? null}
+          initialized={folderState?.initialized ?? false}
           folders={folders}
           commits={folderState?.commits ?? []}
           isGitRepo={folderState?.is_git_repo ?? false}
+          uncommittedCounts={folderState?.uncommitted_counts ?? EMPTY_COUNTS}
           selectedRev={selectedRev}
           isScanning={isScanning}
+          isCommitting={isCommitting}
           onOpenFolderDialog={handleOpenFolderDialog}
-          onSelectFolder={openFolderPath}
+          onSelectFolder={(p) => void openFolderPath(p)}
           onRemoveFolder={handleRemoveFolder}
-          onRescan={handleRescan}
-          onSelectRev={handleSelectRev}
+          onRescan={() => void handleRescan()}
+          onCommitSnapshot={(msg) => void handleCommitSnapshot(msg)}
+          onSelectRev={(rev) => void handleSelectRev(rev)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
@@ -303,7 +377,8 @@ export default function App() {
           <TopToolbar
             search={search}
             onSearchChange={setSearch}
-            isDiffActive={isDiffActive}
+            showCommitMode={isCommitSelected}
+            showDiffControls={hasActiveDiff}
             diffCounts={diff?.counts ?? null}
             diffMode={diffMode}
             onDiffModeChange={(mode) => void handleChangeDiffMode(mode)}
@@ -332,16 +407,24 @@ export default function App() {
             </div>
           )}
 
-          {diff ? (
+          {folderState && !folderState.initialized ? (
+            <InitFolderCard
+              folderName={folderState.folder_name}
+              folderPath={folderState.folder_path}
+              isGitRepo={folderState.is_git_repo}
+              isInitializing={isInitializing}
+              onInitialize={(depth, initGit) => void handleInitFolder(depth, initGit)}
+            />
+          ) : diff ? (
             <>
               <TreeView
                 nodes={visibleNodes}
                 expanded={expanded}
-                forceExpand={deferredSearch.trim().length > 0 || (isDiffActive && changesOnly)}
+                forceExpand={deferredSearch.trim().length > 0 || (hasActiveDiff && changesOnly)}
                 onToggleDir={handleToggleDir}
-                onOpenNode={handleOpenNode}
-                onRevealNode={handleRevealNode}
-                onCopyPath={handleCopyPath}
+                onOpenNode={(p) => void handleOpenNode(p)}
+                onRevealNode={(p) => void handleRevealNode(p)}
+                onCopyPath={(p, rel) => void handleCopyPath(p, rel)}
               />
               <div className="flex h-8 shrink-0 items-center justify-between border-t border-border px-3 text-xs text-muted-foreground tabular-nums">
                 <span>{statusLeft}</span>
@@ -349,7 +432,7 @@ export default function App() {
               </div>
             </>
           ) : (
-            <EmptyState onOpenFolder={handleOpenFolderDialog} />
+            <EmptyState onOpenFolder={() => void handleOpenFolderDialog()} />
           )}
         </main>
 

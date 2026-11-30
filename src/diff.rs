@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +11,7 @@ pub enum DiffStatus {
     Added,
     Deleted,
     Modified,
+    Moved,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,6 +19,7 @@ pub struct DiffCounts {
     pub added: usize,
     pub deleted: usize,
     pub modified: usize,
+    pub moved: usize,
 }
 
 impl DiffCounts {
@@ -25,10 +27,11 @@ impl DiffCounts {
         self.added += other.added;
         self.deleted += other.deleted;
         self.modified += other.modified;
+        self.moved += other.moved;
     }
 
     pub fn has_changes(self) -> bool {
-        self.added > 0 || self.deleted > 0 || self.modified > 0
+        self.added > 0 || self.deleted > 0 || self.modified > 0 || self.moved > 0
     }
 }
 
@@ -55,6 +58,8 @@ pub enum DiffNode {
         modified: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         old_modified: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        moved_from: Option<String>,
     },
 }
 
@@ -67,20 +72,23 @@ pub struct DiffResult {
     pub entries: Vec<DiffNode>,
 }
 
-/// Computes a deterministic tree diff between an optional `base` snapshot and `target`.
-/// When `base` is `None`, all nodes in `target` are marked `Unchanged`.
+/// Computes a deterministic tree diff between an optional `base` snapshot and `target`,
+/// including metadata-based move and rename detection.
 pub fn diff_indices(base: Option<&DeclutterIndex>, target: &DeclutterIndex) -> DiffResult {
-    let (entries, counts) = match base {
+    let mut entries = match base {
         Some(old) => diff_children(&old.entries, &target.entries, ""),
-        None => (
-            target
-                .entries
-                .iter()
-                .map(|n| mark_subtree(n, DiffStatus::Unchanged, "").0)
-                .collect(),
-            DiffCounts::default(),
-        ),
+        None => target
+            .entries
+            .iter()
+            .map(|n| mark_subtree(n, DiffStatus::Unchanged, ""))
+            .collect(),
     };
+
+    if base.is_some() {
+        detect_moves_and_renames(&mut entries);
+    }
+
+    let counts = recompute_counts(&mut entries);
 
     DiffResult {
         name: target.name.clone(),
@@ -98,8 +106,11 @@ fn join_rel(prefix: &str, name: &str) -> String {
     }
 }
 
-fn mark_subtree(node: &Node, status: DiffStatus, prefix: &str) -> (DiffNode, DiffCounts) {
-    let mut counts = DiffCounts::default();
+fn parent_of(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(p, _)| p)
+}
+
+fn mark_subtree(node: &Node, status: DiffStatus, prefix: &str) -> DiffNode {
     match node {
         Node::Dir {
             name,
@@ -107,58 +118,37 @@ fn mark_subtree(node: &Node, status: DiffStatus, prefix: &str) -> (DiffNode, Dif
             children,
         } => {
             let path = join_rel(prefix, name);
-            let mut diff_children = Vec::with_capacity(children.len());
-            for child in children {
-                let (c_node, c_counts) = mark_subtree(child, status, &path);
-                counts.add_assign(c_counts);
-                diff_children.push(c_node);
+            let diff_children = children
+                .iter()
+                .map(|c| mark_subtree(c, status, &path))
+                .collect();
+            DiffNode::Dir {
+                name: name.clone(),
+                path,
+                status,
+                truncated: *truncated,
+                counts: DiffCounts::default(),
+                children: diff_children,
             }
-            (
-                DiffNode::Dir {
-                    name: name.clone(),
-                    path,
-                    status,
-                    truncated: *truncated,
-                    counts,
-                    children: diff_children,
-                },
-                counts,
-            )
         }
         Node::File {
             name,
             size,
             modified,
-        } => {
-            match status {
-                DiffStatus::Added => counts.added = 1,
-                DiffStatus::Deleted => counts.deleted = 1,
-                DiffStatus::Modified => counts.modified = 1,
-                DiffStatus::Unchanged => {}
-            }
-            (
-                DiffNode::File {
-                    name: name.clone(),
-                    path: join_rel(prefix, name),
-                    status,
-                    size: *size,
-                    old_size: None,
-                    modified: modified.clone(),
-                    old_modified: None,
-                },
-                counts,
-            )
-        }
+        } => DiffNode::File {
+            name: name.clone(),
+            path: join_rel(prefix, name),
+            status,
+            size: *size,
+            old_size: None,
+            modified: modified.clone(),
+            old_modified: None,
+            moved_from: None,
+        },
     }
 }
 
-fn diff_children(
-    old_nodes: &[Node],
-    new_nodes: &[Node],
-    prefix: &str,
-) -> (Vec<DiffNode>, DiffCounts) {
-    // Key by (is_dir_rank, lowercase_name, exact_name) so ordering stays deterministic:
-    // directories first (0), files second (1).
+fn diff_children(old_nodes: &[Node], new_nodes: &[Node], prefix: &str) -> Vec<DiffNode> {
     type SortKey = (u8, String, String);
 
     let make_key = |n: &Node| -> SortKey {
@@ -182,19 +172,14 @@ fn diff_children(
     }
 
     let mut result = Vec::with_capacity(all_keys.len());
-    let mut total_counts = DiffCounts::default();
 
     for key in all_keys.into_keys() {
         match (old_map.get(&key).copied(), new_map.get(&key).copied()) {
             (None, Some(new_node)) => {
-                let (dn, c) = mark_subtree(new_node, DiffStatus::Added, prefix);
-                total_counts.add_assign(c);
-                result.push(dn);
+                result.push(mark_subtree(new_node, DiffStatus::Added, prefix));
             }
             (Some(old_node), None) => {
-                let (dn, c) = mark_subtree(old_node, DiffStatus::Deleted, prefix);
-                total_counts.add_assign(c);
-                result.push(dn);
+                result.push(mark_subtree(old_node, DiffStatus::Deleted, prefix));
             }
             (
                 Some(Node::Dir {
@@ -207,14 +192,13 @@ fn diff_children(
                 }),
             ) => {
                 let path = join_rel(prefix, name);
-                let (children, c) = diff_children(old_ch, new_ch, &path);
-                total_counts.add_assign(c);
+                let children = diff_children(old_ch, new_ch, &path);
                 result.push(DiffNode::Dir {
                     name: name.clone(),
                     path,
                     status: DiffStatus::Unchanged,
                     truncated: *truncated,
-                    counts: c,
+                    counts: DiffCounts::default(),
                     children,
                 });
             }
@@ -232,7 +216,6 @@ fn diff_children(
             ) => {
                 let changed = old_size != new_size || old_mod != new_mod;
                 let status = if changed {
-                    total_counts.modified += 1;
                     DiffStatus::Modified
                 } else {
                     DiffStatus::Unchanged
@@ -245,14 +228,181 @@ fn diff_children(
                     old_size: changed.then_some(*old_size),
                     modified: new_mod.clone(),
                     old_modified: changed.then(|| old_mod.clone()).flatten(),
+                    moved_from: None,
                 });
             }
-            // Same name switched between dir and file: impossible under (rank, ...) key
             _ => {}
         }
     }
 
-    (result, total_counts)
+    result
+}
+
+#[derive(Clone)]
+struct FileSig {
+    path: String,
+    name: String,
+    size: u64,
+    modified: Option<String>,
+}
+
+fn collect_status_files(nodes: &[DiffNode], target: DiffStatus, out: &mut Vec<FileSig>) {
+    for node in nodes {
+        match node {
+            DiffNode::Dir { children, .. } => collect_status_files(children, target, out),
+            DiffNode::File {
+                name,
+                path,
+                status,
+                size,
+                modified,
+                ..
+            } if *status == target => {
+                out.push(FileSig {
+                    path: path.clone(),
+                    name: name.clone(),
+                    size: *size,
+                    modified: modified.clone(),
+                });
+            }
+            DiffNode::File { .. } => {}
+        }
+    }
+}
+
+fn detect_moves_and_renames(entries: &mut Vec<DiffNode>) {
+    let mut deleted = Vec::new();
+    let mut added = Vec::new();
+    collect_status_files(entries, DiffStatus::Deleted, &mut deleted);
+    collect_status_files(entries, DiffStatus::Added, &mut added);
+
+    if deleted.is_empty() || added.is_empty() {
+        return;
+    }
+
+    let mut matched_deleted: HashSet<String> = HashSet::new();
+    // Map: new_path -> old_path
+    let mut moved_map: HashMap<String, String> = HashMap::new();
+
+    // Pass 1: Cross-folder move (exact name + size + modified, unique on both sides)
+    type MoveKey = (String, u64, Option<String>);
+    let mut del_by_move: HashMap<MoveKey, Vec<&FileSig>> = HashMap::new();
+    let mut add_by_move: HashMap<MoveKey, Vec<&FileSig>> = HashMap::new();
+    for f in &deleted {
+        del_by_move
+            .entry((f.name.clone(), f.size, f.modified.clone()))
+            .or_default()
+            .push(f);
+    }
+    for f in &added {
+        add_by_move
+            .entry((f.name.clone(), f.size, f.modified.clone()))
+            .or_default()
+            .push(f);
+    }
+    for (key, del_list) in &del_by_move {
+        if del_list.len() == 1
+            && let Some(add_list) = add_by_move.get(key)
+            && add_list.len() == 1
+            && del_list[0].path != add_list[0].path
+        {
+            matched_deleted.insert(del_list[0].path.clone());
+            moved_map.insert(add_list[0].path.clone(), del_list[0].path.clone());
+        }
+    }
+
+    // Pass 2: Same-folder rename (same parent + non-zero size + modified, unique on both sides)
+    type RenameKey = (String, u64, Option<String>);
+    let mut del_by_rename: HashMap<RenameKey, Vec<&FileSig>> = HashMap::new();
+    let mut add_by_rename: HashMap<RenameKey, Vec<&FileSig>> = HashMap::new();
+    for f in &deleted {
+        if matched_deleted.contains(&f.path) || f.size == 0 {
+            continue;
+        }
+        del_by_rename
+            .entry((parent_of(&f.path).to_string(), f.size, f.modified.clone()))
+            .or_default()
+            .push(f);
+    }
+    for f in &added {
+        if moved_map.contains_key(&f.path) || f.size == 0 {
+            continue;
+        }
+        add_by_rename
+            .entry((parent_of(&f.path).to_string(), f.size, f.modified.clone()))
+            .or_default()
+            .push(f);
+    }
+    for (key, del_list) in &del_by_rename {
+        if del_list.len() == 1
+            && let Some(add_list) = add_by_rename.get(key)
+            && add_list.len() == 1
+        {
+            matched_deleted.insert(del_list[0].path.clone());
+            moved_map.insert(add_list[0].path.clone(), del_list[0].path.clone());
+        }
+    }
+
+    if moved_map.is_empty() {
+        return;
+    }
+
+    apply_moves(entries, &matched_deleted, &moved_map);
+}
+
+fn apply_moves(
+    nodes: &mut Vec<DiffNode>,
+    matched_deleted: &HashSet<String>,
+    moved_map: &HashMap<String, String>,
+) {
+    nodes.retain(|node| {
+        !matches!(
+            node,
+            DiffNode::File { path, status: DiffStatus::Deleted, .. }
+                if matched_deleted.contains(path)
+        )
+    });
+
+    for node in nodes.iter_mut() {
+        match node {
+            DiffNode::Dir { children, .. } => apply_moves(children, matched_deleted, moved_map),
+            DiffNode::File {
+                path,
+                status,
+                moved_from,
+                ..
+            } if *status == DiffStatus::Added => {
+                if let Some(old_path) = moved_map.get(path) {
+                    *status = DiffStatus::Moved;
+                    *moved_from = Some(old_path.clone());
+                }
+            }
+            DiffNode::File { .. } => {}
+        }
+    }
+}
+
+fn recompute_counts(nodes: &mut [DiffNode]) -> DiffCounts {
+    let mut total = DiffCounts::default();
+    for node in nodes.iter_mut() {
+        match node {
+            DiffNode::Dir {
+                counts, children, ..
+            } => {
+                let sub = recompute_counts(children);
+                *counts = sub;
+                total.add_assign(sub);
+            }
+            DiffNode::File { status, .. } => match status {
+                DiffStatus::Added => total.added += 1,
+                DiffStatus::Deleted => total.deleted += 1,
+                DiffStatus::Modified => total.modified += 1,
+                DiffStatus::Moved => total.moved += 1,
+                DiffStatus::Unchanged => {}
+            },
+        }
+    }
+    total
 }
 
 fn is_false(v: &bool) -> bool {
@@ -311,5 +461,34 @@ mod tests {
         assert_eq!(diff.counts.added, 2);
         assert_eq!(diff.counts.deleted, 1);
         assert_eq!(diff.counts.modified, 1);
+        assert_eq!(diff.counts.moved, 0);
+    }
+
+    #[test]
+    fn detects_moves_across_folders_and_renames_in_same_folder() {
+        let base = DeclutterIndex {
+            version: INDEX_VERSION,
+            name: "root".to_string(),
+            max_depth: Some(3),
+            entries: vec![
+                dir("inbox", vec![file("invoice.pdf", 4200, "2026-11-20")]),
+                dir("docs", vec![file("draft.md", 512, "2026-11-21")]),
+            ],
+        };
+        let target = DeclutterIndex {
+            version: INDEX_VERSION,
+            name: "root".to_string(),
+            max_depth: Some(3),
+            entries: vec![
+                dir("inbox", vec![]),
+                dir("archive", vec![file("invoice.pdf", 4200, "2026-11-20")]),
+                dir("docs", vec![file("final.md", 512, "2026-11-21")]),
+            ],
+        };
+
+        let diff = diff_indices(Some(&base), &target);
+        assert_eq!(diff.counts.moved, 2);
+        assert_eq!(diff.counts.added, 0);
+        assert_eq!(diff.counts.deleted, 0);
     }
 }

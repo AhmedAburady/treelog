@@ -17,7 +17,7 @@ import {
 } from "@/lib/format";
 import type { DiffResult, FolderState } from "@/types";
 
-const FOLDERS_STORAGE_KEY = "declutter.recentFolders";
+const FOLDERS_STORAGE_KEY = "treelog.folders";
 
 function loadSavedFolders(): string[] {
   try {
@@ -49,7 +49,7 @@ function EmptyState({ onOpenFolder }: { onOpenFolder: () => void }) {
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">No folder opened</p>
         <p className="max-w-xs text-xs text-muted-foreground">
-          Choose any folder with a <code className="text-foreground/80">declutter.json</code>{" "}
+          Choose any folder with a <code className="text-foreground/80">.treelog.json</code>{" "}
           index to browse its tree and inspect git diffs.
         </p>
       </div>

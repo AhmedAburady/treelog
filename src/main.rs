@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use jiff::tz::TimeZone;
 
-use declutter::{DEFAULT_OUTPUT_NAME, ScanOptions, resolve_output_path, scan};
+use treelog::{DEFAULT_OUTPUT_NAME, ScanOptions, resolve_output_path, scan};
 
 fn main() -> Result<()> {
     let cli = cli::Cli::parse();

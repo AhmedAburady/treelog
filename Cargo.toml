@@ -1,8 +1,12 @@
 [package]
-name = "declutter"
+name = "treelog"
 version = "0.1.0"
 edition = "2024"
-description = "Minimal, cross-platform CLI that generates deterministic declutter.json directory trees"
+description = "Minimal, cross-platform CLI that generates deterministic .treelog.json directory trees"
+
+[[bin]]
+name = "tl"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"

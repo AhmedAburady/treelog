@@ -1,4 +1,4 @@
-# declutter: CLI + Tauri v2 desktop viewer for deterministic declutter.json folder trees.
+# Treelog: `tl` CLI + Tauri v2 desktop viewer for deterministic .treelog.json folder trees.
 
 # List the recipes
 default:
@@ -25,11 +25,11 @@ build:
 release:
     cargo build --release
 
-# Install release CLI binary to ~/.local/bin/declutter
+# Install release CLI binary to ~/.local/bin/tl
 [group('cli')]
 install-bin: release
     mkdir -p ~/.local/bin
-    cp target/release/declutter ~/.local/bin/declutter
+    cp target/release/tl ~/.local/bin/tl
 
 # Run the CLI in debug mode (e.g. `just run . --stdout`)
 [group('cli')]

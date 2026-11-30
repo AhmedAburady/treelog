@@ -9,8 +9,8 @@ use jiff::tz::TimeZone;
 
 use crate::model::{DeclutterIndex, INDEX_VERSION, Node, compare_nodes};
 
-pub const DEFAULT_OUTPUT_NAME: &str = "declutter.json";
-pub const IGNORE_FILENAME: &str = ".declutterignore";
+pub const DEFAULT_OUTPUT_NAME: &str = ".treelog.json";
+pub const IGNORE_FILENAME: &str = ".treelogignore";
 
 #[derive(Debug, Clone)]
 pub struct ScanOptions {
@@ -207,8 +207,8 @@ mod tests {
         let tmp = TempDir::new()?;
         let root = tmp.path();
 
-        fs::write(root.join(".gitignore"), "*\n!declutter.json\n")?;
-        fs::write(root.join("declutter.json"), "{}")?;
+        fs::write(root.join(".gitignore"), "*\n!.treelog.json\n")?;
+        fs::write(root.join(".treelog.json"), "{}")?;
         fs::create_dir_all(root.join("Zebra"))?;
         fs::create_dir_all(root.join("alpha/sub"))?;
         fs::write(root.join("b.txt"), "hello")?;
@@ -255,12 +255,12 @@ mod tests {
     }
 
     #[test]
-    fn respects_declutterignore_hiding_and_opaque_dirs() -> Result<()> {
+    fn respects_treelogignore_hiding_and_opaque_dirs() -> Result<()> {
         let tmp = TempDir::new()?;
         let root = tmp.path();
 
         fs::write(
-            root.join(".declutterignore"),
+            root.join(".treelogignore"),
             "secret/\nnode_modules/*\n*.tmp\n",
         )?;
         fs::create_dir_all(root.join("secret"))?;

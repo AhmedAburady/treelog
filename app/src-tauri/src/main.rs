@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    declutter_app_lib::run()
+    treelog_app_lib::run()
 }
